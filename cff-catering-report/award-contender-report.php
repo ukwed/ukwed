@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.35' );
+	define( 'CFFAC_VERSION', '1.3.36' );
 }
 
 /* -------------------------------------------------------------------------
@@ -815,7 +815,7 @@ function cffac_render_page(): void {
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="cffac_convert_field18">
 			<?php wp_nonce_field( 'cffac_convert_field18' ); ?>
-			<p class="description">Convert field 18 from a Post Image field to a File Upload field. The field ID and existing entry values are kept; a backup of the form settings is saved first.</p>
+			<p class="description">Convert field 18 from a Post Image field to a File Upload field (allowing up to 10 files). The field ID and existing entry values are kept; a backup of the form settings is saved first.</p>
 			<button type="submit" class="button">Convert field 18 to File Upload</button>
 		</form>
 	</div>
@@ -889,15 +889,15 @@ add_action(
 		foreach ( $form['fields'] as &$field ) {
 			if ( 18 === (int) ( $field['id'] ?? 0 ) ) {
 				$found = true;
-				if ( 'fileupload' !== (string) ( $field['type'] ?? '' ) ) {
-					$field['type'] = 'fileupload';
-					if ( empty( $field['fileTypes'] ) ) {
-						$field['fileTypes'] = 'jpg,jpeg,png,gif,webp';
-					}
-					if ( empty( $field['maxFileSize'] ) ) {
-						$field['maxFileSize'] = 10;
-					}
+				$field['type'] = 'fileupload';
+				if ( empty( $field['fileTypes'] ) ) {
+					$field['fileTypes'] = 'jpg,jpeg,png,gif,webp';
 				}
+				if ( empty( $field['maxFileSize'] ) ) {
+					$field['maxFileSize'] = 10;
+				}
+				$field['multipleFiles'] = true;
+				$field['maxFiles']      = '10';
 				break;
 			}
 		}
@@ -996,22 +996,25 @@ function cffac_entry_image_url( array $entry ): string {
 		return '';
 	}
 
+	/* Multi-file values are JSON lists; take the first file first. */
+	if ( 0 === strpos( $value, '[' ) ) {
+		$decoded = json_decode( $value, true );
+		if ( is_array( $decoded ) ) {
+			foreach ( $decoded as $item ) {
+				if ( is_scalar( $item ) && '' !== trim( (string) $item ) ) {
+					$value = trim( (string) $item );
+					break;
+				}
+			}
+		}
+	}
+
 	/* Gravity Forms file-upload values append file metadata after |:| separators. */
 	if ( false !== strpos( $value, '|:|' ) ) {
 		foreach ( explode( '|:|', $value ) as $part ) {
 			$part = trim( $part );
 			if ( '' !== $part ) {
 				$value = $part;
-				break;
-			}
-		}
-	}
-
-	$decoded = json_decode( $value, true );
-	if ( is_array( $decoded ) ) {
-		foreach ( $decoded as $item ) {
-			if ( is_scalar( $item ) && '' !== trim( (string) $item ) ) {
-				$value = trim( (string) $item );
 				break;
 			}
 		}

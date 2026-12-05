@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.458 — 2026-12-05
+
+- Form 4 field 18 converter now also enables multi-file upload (multipleFiles = true, maxFiles = 10) and always normalises the field settings. Fixes “Number of files (5) exceeds limit (1)” when submitting several files: the converted field was still single-file. Nominees image parsing now handles multi-file JSON values (first file) before stripping `|:|` metadata. Award Contenders module bumped to 1.3.36.
+
 ## v2.4.457 — 2026-12-05
 
 - Fix fatal error in the field 18 converter: `GFAPI::update_form()` takes the form array first (form ID is optional second), not `( $form_id, $form )`. Call corrected to `GFAPI::update_form( $form )` and wrapped in try/catch so failures report cleanly with the backup path. Award Contenders module bumped to 1.3.35.
