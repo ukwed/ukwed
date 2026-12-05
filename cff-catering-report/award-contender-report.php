@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.36' );
+	define( 'CFFAC_VERSION', '1.3.37' );
 }
 
 /* -------------------------------------------------------------------------
@@ -746,8 +746,12 @@ function cffac_field18_info(): array {
 	foreach ( $form['fields'] as $field ) {
 		if ( 18 === (int) ( $field['id'] ?? 0 ) ) {
 			return array(
-				'type'  => (string) ( $field['type'] ?? '' ),
-				'label' => (string) ( $field['label'] ?? '' ),
+				'type'          => (string) ( $field['type'] ?? '' ),
+				'label'         => (string) ( $field['label'] ?? '' ),
+				'inputType'     => (string) ( $field['inputType'] ?? '' ),
+				'storageType'   => (string) ( $field['storageType'] ?? '' ),
+				'multipleFiles' => ! empty( $field['multipleFiles'] ),
+				'maxFiles'      => (string) ( $field['maxFiles'] ?? '' ),
 			);
 		}
 	}
@@ -811,7 +815,7 @@ function cffac_render_page(): void {
 
 		<?php $field18 = cffac_field18_info(); ?>
 		<h2>Form 4 Image Field</h2>
-		<p>Field 18 currently: <strong><?php echo esc_html( $field18['type'] ?? 'not found' ); ?></strong><?php if ( ! empty( $field18['label'] ) ) : ?> (<?php echo esc_html( $field18['label'] ); ?>)<?php endif; ?></p>
+		<p>Field 18 currently: <strong><?php echo esc_html( $field18['type'] ?? 'not found' ); ?></strong><?php if ( ! empty( $field18['label'] ) ) : ?> (<?php echo esc_html( $field18['label'] ); ?>)<?php endif; ?><?php if ( ! empty( $field18['inputType'] ) ) : ?> — input type: <?php echo esc_html( $field18['inputType'] ); ?><?php endif; ?><?php if ( ! empty( $field18['storageType'] ) ) : ?>, storage: <?php echo esc_html( $field18['storageType'] ); ?><?php endif; ?><?php if ( isset( $field18['multipleFiles'] ) ) : ?>, multiple files: <?php echo $field18['multipleFiles'] ? 'on' : 'off'; ?><?php if ( ! empty( $field18['maxFiles'] ) ) : ?> (max <?php echo esc_html( $field18['maxFiles'] ); ?>)<?php endif; ?><?php endif; ?></p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="cffac_convert_field18">
 			<?php wp_nonce_field( 'cffac_convert_field18' ); ?>
@@ -898,6 +902,8 @@ add_action(
 				}
 				$field['multipleFiles'] = true;
 				$field['maxFiles']      = '10';
+				$field['inputType']     = 'fileupload';
+				$field['storageType']   = 'json';
 				break;
 			}
 		}
