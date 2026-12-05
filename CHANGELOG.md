@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.457 — 2026-12-05
+
+- Fix fatal error in the field 18 converter: `GFAPI::update_form()` takes the form array first (form ID is optional second), not `( $form_id, $form )`. Call corrected to `GFAPI::update_form( $form )` and wrapped in try/catch so failures report cleanly with the backup path. Award Contenders module bumped to 1.3.35.
+
 ## v2.4.456 — 2026-12-05
 
 - Award Contenders admin page gains a “Form 4 Image Field” section with a one-click, admin-only converter that changes field 18 from Post Image to File Upload (keeping the field ID and existing entry values; form JSON backup saved first). Display/upload-path handling already supports File Upload values. Award Contenders module bumped to 1.3.34.

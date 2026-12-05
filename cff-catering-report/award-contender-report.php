@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.34' );
+	define( 'CFFAC_VERSION', '1.3.35' );
 }
 
 /* -------------------------------------------------------------------------
@@ -907,7 +907,11 @@ add_action(
 			wp_die( 'Field 18 was not found on Form ' . (int) $form_id . '. Backup saved to: ' . esc_html( $backup_path ) );
 		}
 
-		$result = @GFAPI::update_form( $form_id, $form );
+		try {
+			$result = GFAPI::update_form( $form );
+		} catch ( \Throwable $e ) {
+			wp_die( 'Could not convert field 18: ' . esc_html( $e->getMessage() ) . '. Backup saved to: ' . esc_html( $backup_path ) );
+		}
 		if ( is_wp_error( $result ) || false === $result ) {
 			$detail = is_wp_error( $result ) ? $result->get_error_message() : 'update_form returned false';
 			wp_die( 'Could not convert field 18: ' . esc_html( $detail ) . '. Backup saved to: ' . esc_html( $backup_path ) );
