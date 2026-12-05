@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.29' );
+	define( 'CFFAC_VERSION', '1.3.30' );
 }
 
 /* -------------------------------------------------------------------------
@@ -873,6 +873,132 @@ add_filter(
 		return $order;
 	},
 	999
+);
+
+/* -------------------------------------------------------------------------
+ * Award Nominees page: Form 4 field 18 images
+ *
+ * The nominees grid is rendered from Form 4 entries, but the uploaded image
+ * in field 18 is not part of that grid's output. Feed those URLs to the page
+ * (queried live on each load, so a newly submitted entry is included as soon
+ * as it exists) and let a small script swap each nominee's logo to its
+ * field 18 image when one is present.
+ * ---------------------------------------------------------------------- */
+function cffac_entry_image_url( array $entry ): string {
+	$value = $entry['18'] ?? '';
+	if ( is_array( $value ) ) {
+		$first = '';
+		foreach ( $value as $item ) {
+			if ( is_scalar( $item ) && '' !== trim( (string) $item ) ) {
+				$first = trim( (string) $item );
+				break;
+			}
+		}
+		$value = $first;
+	}
+
+	$value = trim( (string) $value );
+	if ( '' === $value ) {
+		return '';
+	}
+
+	$decoded = json_decode( $value, true );
+	if ( is_array( $decoded ) ) {
+		foreach ( $decoded as $item ) {
+			if ( is_scalar( $item ) && '' !== trim( (string) $item ) ) {
+				$value = trim( (string) $item );
+				break;
+			}
+		}
+	}
+
+	if ( preg_match( '#^https?://#i', $value ) || 0 === strpos( $value, '//' ) ) {
+		return esc_url_raw( $value );
+	}
+
+	return esc_url_raw( home_url( $value ) );
+}
+
+function cffac_nominee_logos(): array {
+	$entries = cffac_fetch_entries();
+	if ( is_wp_error( $entries ) || ! is_array( $entries ) ) {
+		return array();
+	}
+
+	$logos = array();
+	foreach ( $entries as $entry ) {
+		$name = cffac_company_name( $entry );
+		$url  = cffac_entry_image_url( $entry );
+		if ( '' === $name || '' === $url ) {
+			continue;
+		}
+		$logos[] = array(
+			'name' => $name,
+			'url'  => $url,
+		);
+	}
+
+	return $logos;
+}
+
+add_action(
+	'wp_footer',
+	static function () {
+		if ( ! is_page( 'award-nominees' ) ) {
+			return;
+		}
+
+		$logos = cffac_nominee_logos();
+		if ( empty( $logos ) ) {
+			return;
+		}
+
+		$json = wp_json_encode( $logos, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+		if ( false === $json ) {
+			return;
+		}
+		?>
+		<script>
+		window.CFFAC_NOMINEE_LOGOS = <?php echo $json; ?>;
+		(function () {
+			function norm(s) {
+				return (s || '').toString().trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
+			}
+			var map = {};
+			(window.CFFAC_NOMINEE_LOGOS || []).forEach(function (x) {
+				if (x && x.url) { map[norm(x.name)] = x.url; }
+			});
+			function fix() {
+				document.querySelectorAll('.nominees-nw .nw-list li').forEach(function (li) {
+					var nameEl = li.querySelector('.nw-name');
+					var logo = li.querySelector('.nw-logo');
+					if (!nameEl || !logo) { return; }
+					var url = map[norm(nameEl.textContent)];
+					if (!url) { return; }
+					logo.classList.remove('nw-broken');
+					var img = logo.querySelector('img');
+					if (!img) {
+						img = document.createElement('img');
+						img.decoding = 'async';
+						img.alt = nameEl.textContent.trim();
+						logo.insertBefore(img, logo.firstChild);
+					}
+					if (img.getAttribute('src') !== url) { img.src = url; }
+					img.onerror = function () { logo.classList.add('nw-broken'); };
+				});
+			}
+			if (document.readyState === 'loading') {
+				document.addEventListener('DOMContentLoaded', function () { fix(); setTimeout(fix, 50); });
+			} else {
+				fix();
+			}
+			window.addEventListener('load', fix);
+			[300, 800, 1500, 3000].forEach(function (ms) { setTimeout(fix, ms); });
+		})();
+		</script>
+		<?php
+	},
+	20
 );
 
 /* -------------------------------------------------------------------------

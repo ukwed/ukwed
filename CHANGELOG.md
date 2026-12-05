@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.452 — 2026-12-05
+
+- Award Nominees page: images uploaded to Gravity Forms Form 4 field 18 are now called automatically. The plugin feeds each active Form 4 entry's field 18 URL to the page (queried live, so new submissions appear without editing the page's hard-coded logo map) and swaps the nominee logo to that image when present. Award Contenders module bumped to 1.3.30.
+
 ## v2.4.451 — 2026-12-05
 
 - Archive box: shortcode label changed to **Old table-plan shortcode:**.
