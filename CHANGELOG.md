@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.463 — 2026-12-05
+
+- Award Contenders HTML **Alphabetical** tab now groups contenders by category in the same layout as By Category (category heading with count + per-category table), sorted A–Z by business name within each category. Award Contenders module bumped to 1.3.41.
+
 ## v2.4.462 — 2026-12-05
 
 - Removed the Award Contenders admin “Form 4 Image Field” section (current-type line and “Convert field 19 to File Upload” button) and its now-unused converter handler/helper, as field 19 is the permanent logo field. Award Contenders module bumped to 1.3.40.

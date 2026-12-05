@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.40' );
+	define( 'CFFAC_VERSION', '1.3.41' );
 }
 
 /* -------------------------------------------------------------------------
@@ -499,35 +499,44 @@ function cffac_html( array $entries ): string {
 	$add( '  </table>' );
 	$add( '</div>' );
 
-	// Alphabetical view: all contenders sorted A-Z by business name.
-	$by_name = $entries;
-	usort( $by_name, static function ( $a, $b ) {
-		$cmp = strcasecmp( cffac_company_name( $a ), cffac_company_name( $b ) );
-		if ( 0 !== $cmp ) {
-			return $cmp;
+	// Alphabetical view: grouped by category (like By Category), A-Z by business name within each.
+	$az_grouped = array();
+	foreach ( $entries as $entry ) {
+		$cat = cffac_category( $entry );
+		if ( ! isset( $az_grouped[ $cat ] ) ) {
+			$az_grouped[ $cat ] = array();
 		}
-		$cmp = strcasecmp( cffac_category( $a ), cffac_category( $b ) );
-		if ( 0 !== $cmp ) {
-			return $cmp;
-		}
-		$cmp = strcasecmp( cffac_first_name( $a ), cffac_first_name( $b ) );
-		if ( 0 !== $cmp ) {
-			return $cmp;
-		}
-		return strcasecmp( cffac_last_name( $a ), cffac_last_name( $b ) );
-	} );
-	$add( '<div class="view" id="view-az" hidden>' );
-	$add( '  <table>' );
-	$add( '    <thead><tr><th>Category</th><th>Business Name</th><th>Vote Count</th><th>Final Score</th><th>First Name</th><th>Last Name</th><th>Email</th></tr></thead>' );
-	$add( '    <tbody>' );
-	foreach ( $by_name as $entry ) {
-		$vc = (int) cffac_vote_count( $entry );
-		$fs = (float) cffac_survey_total_score( $entry );
-		$rowStyle = ( in_array( $vc, array( 0, 1 ), true ) || in_array( $fs, array( 0.0, 1.0 ), true ) ) ? ' style="background:#fecaca;"' : '';
-		$add( '      <tr' . $rowStyle . '><td>' . $e( cffac_category( $entry ) ) . '</td><td>' . $e( cffac_company_name( $entry ) ) . '</td><td>' . $e( cffac_vote_count( $entry ) ) . '</td><td>' . $e( cffac_survey_total_score( $entry ) ) . '</td><td>' . $e( cffac_first_name( $entry ) ) . '</td><td>' . $e( cffac_last_name( $entry ) ) . '</td><td>' . $e( cffac_email( $entry ) ) . '</td></tr>' );
+		$az_grouped[ $cat ][] = $entry;
 	}
-	$add( '    </tbody>' );
-	$add( '  </table>' );
+	ksort( $az_grouped );
+	foreach ( $az_grouped as $cat => $items ) {
+		usort( $az_grouped[ $cat ], static function ( $a, $b ) {
+			$cmp = strcasecmp( cffac_company_name( $a ), cffac_company_name( $b ) );
+			if ( 0 !== $cmp ) {
+				return $cmp;
+			}
+			$cmp = strcasecmp( cffac_first_name( $a ), cffac_first_name( $b ) );
+			if ( 0 !== $cmp ) {
+				return $cmp;
+			}
+			return strcasecmp( cffac_last_name( $a ), cffac_last_name( $b ) );
+		} );
+	}
+	$add( '<div class="view" id="view-az" hidden>' );
+	foreach ( $az_grouped as $cat => $items ) {
+		$add( '  <h2>' . $e( $cat ) . ' <small>(' . count( $items ) . ')</small></h2>' );
+		$add( '  <table>' );
+		$add( '    <thead><tr><th>Business Name</th><th>Vote Count</th><th>Final Score</th><th>First Name</th><th>Last Name</th><th>Email</th></tr></thead>' );
+		$add( '    <tbody>' );
+		foreach ( $items as $entry ) {
+			$vc = (int) cffac_vote_count( $entry );
+			$fs = (float) cffac_survey_total_score( $entry );
+			$rowStyle = ( in_array( $vc, array( 0, 1 ), true ) || in_array( $fs, array( 0.0, 1.0 ), true ) ) ? ' style="background:#fecaca;"' : '';
+			$add( '      <tr' . $rowStyle . '><td>' . $e( cffac_company_name( $entry ) ) . '</td><td>' . $e( cffac_vote_count( $entry ) ) . '</td><td>' . $e( cffac_survey_total_score( $entry ) ) . '</td><td>' . $e( cffac_first_name( $entry ) ) . '</td><td>' . $e( cffac_last_name( $entry ) ) . '</td><td>' . $e( cffac_email( $entry ) ) . '</td></tr>' );
+		}
+		$add( '    </tbody>' );
+		$add( '  </table>' );
+	}
 	$add( '</div>' );
 
 	$add( '<script>' );
