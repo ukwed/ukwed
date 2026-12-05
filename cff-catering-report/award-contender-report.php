@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.39' );
+	define( 'CFFAC_VERSION', '1.3.40' );
 }
 
 /* -------------------------------------------------------------------------
@@ -771,29 +771,6 @@ add_action(
 /* -------------------------------------------------------------------------
  * Admin
  * ---------------------------------------------------------------------- */
-function cffac_image_field_info(): array {
-	if ( ! class_exists( 'GFAPI' ) ) {
-		return array();
-	}
-	$form = @GFAPI::get_form( cffac_form_id() );
-	if ( is_wp_error( $form ) || empty( $form['fields'] ) || ! is_array( $form['fields'] ) ) {
-		return array();
-	}
-	foreach ( $form['fields'] as $field ) {
-		if ( cffac_image_field_id() === (int) ( $field['id'] ?? 0 ) ) {
-			return array(
-				'type'          => (string) ( $field['type'] ?? '' ),
-				'label'         => (string) ( $field['label'] ?? '' ),
-				'inputType'     => (string) ( $field['inputType'] ?? '' ),
-				'storageType'   => (string) ( $field['storageType'] ?? '' ),
-				'multipleFiles' => ! empty( $field['multipleFiles'] ),
-				'maxFiles'      => (string) ( $field['maxFiles'] ?? '' ),
-			);
-		}
-	}
-	return array();
-}
-
 function cffac_render_page(): void {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		wp_die( 'You do not have permission to view this page.' );
@@ -849,15 +826,6 @@ function cffac_render_page(): void {
 			</tbody>
 		</table>
 
-		<?php $image_field = cffac_image_field_info(); ?>
-		<h2>Form 4 Image Field</h2>
-		<p>Field 19 currently: <strong><?php echo esc_html( $image_field['type'] ?? 'not found' ); ?></strong><?php if ( ! empty( $image_field['label'] ) ) : ?> (<?php echo esc_html( $image_field['label'] ); ?>)<?php endif; ?><?php if ( ! empty( $image_field['inputType'] ) ) : ?> — input type: <?php echo esc_html( $image_field['inputType'] ); ?><?php endif; ?><?php if ( ! empty( $image_field['storageType'] ) ) : ?>, storage: <?php echo esc_html( $image_field['storageType'] ); ?><?php endif; ?><?php if ( isset( $image_field['multipleFiles'] ) ) : ?>, multiple files: <?php echo $image_field['multipleFiles'] ? 'on' : 'off'; ?><?php if ( ! empty( $image_field['maxFiles'] ) ) : ?> (max <?php echo esc_html( $image_field['maxFiles'] ); ?>)<?php endif; ?><?php endif; ?></p>
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-			<input type="hidden" name="action" value="cffac_convert_image_field">
-			<?php wp_nonce_field( 'cffac_convert_image_field' ); ?>
-			<p class="description">Convert field 19 from a Post Image field to a File Upload field (allowing up to 10 files). The field ID and existing entry values are kept; a backup of the form settings is saved first.</p>
-			<button type="submit" class="button">Convert field 19 to File Upload</button>
-		</form>
 	</div>
 	<?php
 }
@@ -902,72 +870,6 @@ add_action(
 	}
 );
 
-add_action(
-	'admin_post_cffac_convert_image_field',
-	static function () {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( 'You do not have permission to do that.' );
-		}
-		check_admin_referer( 'cffac_convert_image_field' );
-
-		if ( ! class_exists( 'GFAPI' ) ) {
-			wp_die( 'Gravity Forms is not active (GFAPI missing).' );
-		}
-
-		$form_id = cffac_form_id();
-		$form    = @GFAPI::get_form( $form_id );
-		if ( is_wp_error( $form ) || empty( $form ) || empty( $form['fields'] ) || ! is_array( $form['fields'] ) ) {
-			wp_die( 'Could not load Form ' . (int) $form_id . '.' );
-		}
-
-		$backup_dir = cffac_base_dir();
-		wp_mkdir_p( $backup_dir );
-		$backup_path = $backup_dir . '/form-' . (int) $form_id . '-before-image-field-convert-' . gmdate( 'Ymd-His' ) . '.json';
-		@file_put_contents( $backup_path, wp_json_encode( $form ) );
-
-		$found = false;
-		foreach ( $form['fields'] as &$field ) {
-			if ( cffac_image_field_id() === (int) ( $field['id'] ?? 0 ) ) {
-				$found = true;
-				$field['type'] = 'fileupload';
-				if ( empty( $field['fileTypes'] ) ) {
-					$field['fileTypes'] = 'jpg,jpeg,png,gif,webp';
-				}
-				if ( empty( $field['maxFileSize'] ) ) {
-					$field['maxFileSize'] = 10;
-				}
-				$field['multipleFiles'] = true;
-				$field['maxFiles']      = '10';
-				$field['inputType']     = 'fileupload';
-				$field['storageType']   = 'json';
-				break;
-			}
-		}
-		unset( $field );
-
-		if ( ! $found ) {
-			wp_die( 'Field 19 was not found on Form ' . (int) $form_id . '. Backup saved to: ' . esc_html( $backup_path ) );
-		}
-
-		try {
-			$result = GFAPI::update_form( $form );
-		} catch ( \Throwable $e ) {
-			wp_die( 'Could not convert field 19: ' . esc_html( $e->getMessage() ) . '. Backup saved to: ' . esc_html( $backup_path ) );
-		}
-		if ( is_wp_error( $result ) || false === $result ) {
-			$detail = is_wp_error( $result ) ? $result->get_error_message() : 'update_form returned false';
-			wp_die( 'Could not convert field 19: ' . esc_html( $detail ) . '. Backup saved to: ' . esc_html( $backup_path ) );
-		}
-
-		try {
-			cffac_generate();
-		} catch ( \Throwable $e ) {
-		}
-
-		wp_safe_redirect( admin_url( 'admin.php?page=' . CFFAC_SLUG ) );
-		exit;
-	}
-);
 
 /* -------------------------------------------------------------------------
  * Menu
