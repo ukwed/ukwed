@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.42' );
+	define( 'CFFAC_VERSION', '1.3.43' );
 }
 
 /* -------------------------------------------------------------------------
@@ -411,6 +411,43 @@ function cffac_category_summary_rows( array $entries ): array {
 	return $rows;
 }
 
+/**
+ * Category/company pairs shown in red (dark-red fill) in the supplied
+ * “Awards Order & Winners.xlsx” attachment, in attachment order.
+ *
+ * @return array<int,array{0:string,1:string}>
+ */
+function cffac_red_list(): array {
+	return array(
+		array( 'Wedding Cakes', 'NELLY\'S SWEET TREATS' ),
+		array( 'Bridalwear', 'CELEBRATING CURVES BRIDAL' ),
+		array( 'Best Alternative Service', 'EMMARIE & ROSE ILLUSTRATIONS' ),
+		array( 'Best Alternative Wedding Venue', 'BERT\'S BARROW' ),
+		array( 'Best Bridal Attire and Accessories', 'JOYS BELLA BRIDESMAIDS' ),
+		array( 'Best Bridal Hair', 'NIKKI WINTERBURN HAIRDRESSING' ),
+		array( 'Best Bridalwear', 'BELLES & BOWS BRIDAL LTD' ),
+		array( 'Best Catering', 'EVENT PIZZAS' ),
+		array( 'Best Content Creator', 'THROUGH LOVES LENSE' ),
+		array( 'Best Coordinator / Wedding Planner / Host', 'LEE CONNOR (THE ENGINE SHED)' ),
+		array( 'Best Garden Games', 'YORKSHIRE GAMES HIRE' ),
+		array( 'Best Menswear', 'TOP MARK SUITS' ),
+		array( 'Best Music Act', 'HANNAH JAYNE VIOLINIST' ),
+		array( 'Best New Wedding Business', 'BELLE VIE BRIDAL' ),
+		array( 'Best Photobooth/Magic Mirror Services', 'THE MOBILE PORTRAIT BOOTH' ),
+		array( 'Best Travel Agent', 'COSTELLO TRAVEL' ),
+		array( 'Best Wedding Cake Maker', 'HANNAH\'S KITCHEN' ),
+		array( 'Best Wedding Florist', 'JANE\'S FLOWERS' ),
+		array( 'Best Wedding Magician', 'NEIL SMITH MAGIC' ),
+		array( 'Best Wedding Makeup', 'PRETTY UNIQUE BY ABBIE LIDDAN' ),
+		array( 'Best Wedding Photographer', 'TIM STEWART PHOTOGRAPHY' ),
+		array( 'Best Wedding Rings', 'CRAVEN JEWELLERS' ),
+		array( 'Best Wedding Transport', 'VIENNA\'S WEDDING CARS' ),
+		array( 'Best Wedding Venue - Hotels, Castles, Halls', 'DOUBLETREE BY HILTON HARROGATE MAJESTIC HOTEL & SPA' ),
+		array( 'Best Wedding Venue Stylist', 'SILK & BLOSSOM LTD' ),
+		array( 'Best Wedding Videographer', 'LIAMJOSEPH PHOTOGRAPHY & FILM' ),
+	);
+}
+
 /* -------------------------------------------------------------------------
  * HTML report
  * ---------------------------------------------------------------------- */
@@ -430,6 +467,7 @@ function cffac_html( array $entries ): string {
 	$add( '  <button type="button" id="tab-cat" aria-pressed="false" aria-controls="view-cat">By category</button>' );
 	$add( '  <button type="button" id="tab-votes" aria-pressed="false" aria-controls="view-votes">Most Votes</button>' );
 	$add( '  <button type="button" id="tab-az" aria-pressed="false" aria-controls="view-az">Alphabetical</button>' );
+	$add( '  <button type="button" id="tab-red" aria-pressed="false" aria-controls="view-red">Red Winners</button>' );
 	$add( '</div>' );
 
 	$add( '<div class="view" id="view-all">' );
@@ -539,12 +577,24 @@ function cffac_html( array $entries ): string {
 	}
 	$add( '</div>' );
 
+	$add( '<div class="view" id="view-red" hidden>' );
+	$add( '  <table>' );
+	$add( '    <thead><tr><th>Category</th><th>Company</th></tr></thead>' );
+	$add( '    <tbody>' );
+	foreach ( cffac_red_list() as $red ) {
+		$add( '      <tr style="background:#991B1B;color:#fff;font-weight:700;"><td>' . $e( $red[0] ) . '</td><td>' . $e( $red[1] ) . '</td></tr>' );
+	}
+	$add( '    </tbody>' );
+	$add( '  </table>' );
+	$add( '</div>' );
+
 	$add( '<script>' );
-	$add( '  function showView(id){document.getElementById("view-all").hidden=id!=="all";document.getElementById("view-cat").hidden=id!=="cat";document.getElementById("view-votes").hidden=id!=="votes";document.getElementById("view-az").hidden=id!=="az";document.getElementById("tab-all").setAttribute("aria-pressed",id==="all");document.getElementById("tab-cat").setAttribute("aria-pressed",id==="cat");document.getElementById("tab-votes").setAttribute("aria-pressed",id==="votes");document.getElementById("tab-az").setAttribute("aria-pressed",id==="az");}' );
+	$add( '  function showView(id){document.getElementById("view-all").hidden=id!=="all";document.getElementById("view-cat").hidden=id!=="cat";document.getElementById("view-votes").hidden=id!=="votes";document.getElementById("view-az").hidden=id!=="az";document.getElementById("view-red").hidden=id!=="red";document.getElementById("tab-all").setAttribute("aria-pressed",id==="all");document.getElementById("tab-cat").setAttribute("aria-pressed",id==="cat");document.getElementById("tab-votes").setAttribute("aria-pressed",id==="votes");document.getElementById("tab-az").setAttribute("aria-pressed",id==="az");document.getElementById("tab-red").setAttribute("aria-pressed",id==="red");}' );
 	$add( '  document.getElementById("tab-all").addEventListener("click",function(){showView("all");});' );
 	$add( '  document.getElementById("tab-cat").addEventListener("click",function(){showView("cat");});' );
 	$add( '  document.getElementById("tab-votes").addEventListener("click",function(){showView("votes");});' );
 	$add( '  document.getElementById("tab-az").addEventListener("click",function(){showView("az");});' );
+	$add( '  document.getElementById("tab-red").addEventListener("click",function(){showView("red");});' );
 	$add( '</script>' );
 	$add( '</body></html>' );
 	return implode( "\n", $out );
@@ -682,6 +732,23 @@ function cffac_generate() {
 			array( 'name' => 'Alphabetical', 'columns' => $cols, 'rows' => $azCells, 'filter' => true ),
 			array( 'name' => 'Awards A-Z', 'columns' => $cols, 'rows' => $azCells, 'filter' => true ),
 			array( 'name' => 'Winners', 'columns' => $winnerCols, 'rows' => $winnerCells, 'filter' => true ),
+			array(
+				'name'    => 'Red Winners',
+				'columns' => array(
+					array( 'header' => 'Category', 'width' => 42 ),
+					array( 'header' => 'Company', 'width' => 42 ),
+				),
+				'rows'    => array_map(
+					static function ( $red ) {
+						return array(
+							cffcr_cell( $red[0], false, 0 ),
+							cffcr_cell( $red[1], false, 0 ),
+						);
+					},
+					cffac_red_list()
+				),
+				'filter'  => false,
+			),
 		) );
 	} catch ( Exception $e ) {
 		return new WP_Error( 'cffac_xlsx_failed', $e->getMessage() );
