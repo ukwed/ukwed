@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.464 — 2026-12-05
+
+- Award Contenders XLSX now also includes an **Alphabetical** sheet (grouped by category, A–Z by business name within each — same rows as the existing Awards A–Z sheet), mirroring the HTML Alphabetical tab. Award Contenders module bumped to 1.3.42.
+
 ## v2.4.463 — 2026-12-05
 
 - Award Contenders HTML **Alphabetical** tab now groups contenders by category in the same layout as By Category (category heading with count + per-category table), sorted A–Z by business name within each category. Award Contenders module bumped to 1.3.41.

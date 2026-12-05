@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.41' );
+	define( 'CFFAC_VERSION', '1.3.42' );
 }
 
 /* -------------------------------------------------------------------------
@@ -679,6 +679,7 @@ function cffac_generate() {
 			array( 'name' => 'All', 'columns' => $cols, 'rows' => $cells, 'filter' => true ),
 			array( 'name' => 'By Category', 'columns' => $sumCols, 'rows' => $sumCells, 'filter' => true ),
 			array( 'name' => 'Most Votes', 'columns' => $cols, 'rows' => $voteCells, 'filter' => true ),
+			array( 'name' => 'Alphabetical', 'columns' => $cols, 'rows' => $azCells, 'filter' => true ),
 			array( 'name' => 'Awards A-Z', 'columns' => $cols, 'rows' => $azCells, 'filter' => true ),
 			array( 'name' => 'Winners', 'columns' => $winnerCols, 'rows' => $winnerCells, 'filter' => true ),
 		) );
