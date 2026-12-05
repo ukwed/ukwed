@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.469 — 2026-12-05
+
+- Renamed the winners tab/sheet heading from “2026 Award Winners” to **Adjusted 2026 Winners** (HTML tab and XLSX sheet). Award Contenders module bumped to 1.3.47.
+
 ## v2.4.468 — 2026-12-05
 
 - Award Winners tab/sheet renamed to **2026 Award Winners** and gains a leading **Award Order** column numbered 1–26 in attachment order (HTML tab and XLSX sheet). Award Contenders module bumped to 1.3.46.
