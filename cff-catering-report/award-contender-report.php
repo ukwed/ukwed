@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.32' );
+	define( 'CFFAC_VERSION', '1.3.33' );
 }
 
 /* -------------------------------------------------------------------------
@@ -923,6 +923,37 @@ function cffac_entry_image_url( array $entry ): string {
 		}
 	}
 
+	$uploads = wp_upload_dir();
+	if ( ! empty( $uploads['basedir'] ) && ! empty( $uploads['baseurl'] ) ) {
+		$url_path  = wp_parse_url( $value, PHP_URL_PATH );
+		$url_path  = is_string( $url_path ) ? urldecode( $url_path ) : $value;
+		$gf_marker = '/gravity_forms/';
+		$gf_pos    = strpos( $url_path, $gf_marker );
+		if ( false !== $gf_pos ) {
+			$rest = substr( $url_path, $gf_pos + strlen( $gf_marker ) );
+			$slash = strpos( $rest, '/' );
+			if ( false !== $slash ) {
+				$old_folder = substr( $rest, 0, $slash );
+				$subpath    = ltrim( str_replace( '\\', '/', substr( $rest, $slash + 1 ) ), '/' );
+				if ( 'logosforawards' === $old_folder ) {
+					return esc_url_raw( trailingslashit( $uploads['baseurl'] ) . 'gravity_forms/' . $rest );
+				}
+				if ( '' !== $subpath && false === strpos( $subpath, '..' ) ) {
+					$src      = trailingslashit( $uploads['basedir'] ) . 'gravity_forms/' . $old_folder . '/' . $subpath;
+					$dest_rel = 'gravity_forms/logosforawards/' . $subpath;
+					$dest     = trailingslashit( $uploads['basedir'] ) . $dest_rel;
+					if ( is_file( $src ) && ! file_exists( $dest ) ) {
+						wp_mkdir_p( dirname( $dest ) );
+						@copy( $src, $dest );
+					}
+					if ( file_exists( $dest ) ) {
+						return esc_url_raw( trailingslashit( $uploads['baseurl'] ) . $dest_rel );
+					}
+				}
+			}
+		}
+	}
+
 	if ( preg_match( '#^https?://#i', $value ) || 0 === strpos( $value, '//' ) ) {
 		return esc_url_raw( $value );
 	}
@@ -953,7 +984,7 @@ function cffac_nominee_logos(): array {
 }
 
 /*
- * Send Form 4 field 18 (logo) uploads to gravity_forms/4-logosforawards/
+ * Send Form 4 field 18 (logo) uploads to gravity_forms/logosforawards/
  * instead of the default gravity_forms/4-<hash>/ folder.
  */
 add_filter(
@@ -972,8 +1003,8 @@ add_filter(
 
 		$uploads = wp_upload_dir();
 		if ( ! empty( $uploads['basedir'] ) && ! empty( $uploads['baseurl'] ) ) {
-			$path_info['path'] = trailingslashit( $uploads['basedir'] ) . 'gravity_forms/4-logosforawards/';
-			$path_info['url']  = trailingslashit( $uploads['baseurl'] ) . 'gravity_forms/4-logosforawards/';
+			$path_info['path'] = trailingslashit( $uploads['basedir'] ) . 'gravity_forms/logosforawards/';
+			$path_info['url']  = trailingslashit( $uploads['baseurl'] ) . 'gravity_forms/logosforawards/';
 		}
 
 		return $path_info;
