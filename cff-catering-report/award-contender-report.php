@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.33' );
+	define( 'CFFAC_VERSION', '1.3.34' );
 }
 
 /* -------------------------------------------------------------------------
@@ -735,6 +735,25 @@ add_action(
 /* -------------------------------------------------------------------------
  * Admin
  * ---------------------------------------------------------------------- */
+function cffac_field18_info(): array {
+	if ( ! class_exists( 'GFAPI' ) ) {
+		return array();
+	}
+	$form = @GFAPI::get_form( cffac_form_id() );
+	if ( is_wp_error( $form ) || empty( $form['fields'] ) || ! is_array( $form['fields'] ) ) {
+		return array();
+	}
+	foreach ( $form['fields'] as $field ) {
+		if ( 18 === (int) ( $field['id'] ?? 0 ) ) {
+			return array(
+				'type'  => (string) ( $field['type'] ?? '' ),
+				'label' => (string) ( $field['label'] ?? '' ),
+			);
+		}
+	}
+	return array();
+}
+
 function cffac_render_page(): void {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		wp_die( 'You do not have permission to view this page.' );
@@ -789,6 +808,16 @@ function cffac_render_page(): void {
 			<?php endforeach; ?>
 			</tbody>
 		</table>
+
+		<?php $field18 = cffac_field18_info(); ?>
+		<h2>Form 4 Image Field</h2>
+		<p>Field 18 currently: <strong><?php echo esc_html( $field18['type'] ?? 'not found' ); ?></strong><?php if ( ! empty( $field18['label'] ) ) : ?> (<?php echo esc_html( $field18['label'] ); ?>)<?php endif; ?></p>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="cffac_convert_field18">
+			<?php wp_nonce_field( 'cffac_convert_field18' ); ?>
+			<p class="description">Convert field 18 from a Post Image field to a File Upload field. The field ID and existing entry values are kept; a backup of the form settings is saved first.</p>
+			<button type="submit" class="button">Convert field 18 to File Upload</button>
+		</form>
 	</div>
 	<?php
 }
@@ -830,6 +859,67 @@ add_action(
 			wp_die( 'File not generated yet.' );
 		}
 		cffcr_send_file( $files[ $key ], $inline );
+	}
+);
+
+add_action(
+	'admin_post_cffac_convert_field18',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'You do not have permission to do that.' );
+		}
+		check_admin_referer( 'cffac_convert_field18' );
+
+		if ( ! class_exists( 'GFAPI' ) ) {
+			wp_die( 'Gravity Forms is not active (GFAPI missing).' );
+		}
+
+		$form_id = cffac_form_id();
+		$form    = @GFAPI::get_form( $form_id );
+		if ( is_wp_error( $form ) || empty( $form ) || empty( $form['fields'] ) || ! is_array( $form['fields'] ) ) {
+			wp_die( 'Could not load Form ' . (int) $form_id . '.' );
+		}
+
+		$backup_dir = cffac_base_dir();
+		wp_mkdir_p( $backup_dir );
+		$backup_path = $backup_dir . '/form-' . (int) $form_id . '-before-field18-convert-' . gmdate( 'Ymd-His' ) . '.json';
+		@file_put_contents( $backup_path, wp_json_encode( $form ) );
+
+		$found = false;
+		foreach ( $form['fields'] as &$field ) {
+			if ( 18 === (int) ( $field['id'] ?? 0 ) ) {
+				$found = true;
+				if ( 'fileupload' !== (string) ( $field['type'] ?? '' ) ) {
+					$field['type'] = 'fileupload';
+					if ( empty( $field['fileTypes'] ) ) {
+						$field['fileTypes'] = 'jpg,jpeg,png,gif,webp';
+					}
+					if ( empty( $field['maxFileSize'] ) ) {
+						$field['maxFileSize'] = 10;
+					}
+				}
+				break;
+			}
+		}
+		unset( $field );
+
+		if ( ! $found ) {
+			wp_die( 'Field 18 was not found on Form ' . (int) $form_id . '. Backup saved to: ' . esc_html( $backup_path ) );
+		}
+
+		$result = @GFAPI::update_form( $form_id, $form );
+		if ( is_wp_error( $result ) || false === $result ) {
+			$detail = is_wp_error( $result ) ? $result->get_error_message() : 'update_form returned false';
+			wp_die( 'Could not convert field 18: ' . esc_html( $detail ) . '. Backup saved to: ' . esc_html( $backup_path ) );
+		}
+
+		try {
+			cffac_generate();
+		} catch ( \Throwable $e ) {
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=' . CFFAC_SLUG ) );
+		exit;
 	}
 );
 
