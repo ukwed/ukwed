@@ -1,0 +1,1206 @@
+<?php
+/**
+ * Sponsorship report module (Gravity Forms form 6).
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/* -------------------------------------------------------------------------
+ * Settings
+ * ---------------------------------------------------------------------- */
+
+function cffsp_form_id(): int {
+	$id = (int) get_option( CFFSP_OPT_FORM, 8 );
+	return $id > 0 ? $id : 8;
+}
+
+function cffsp_exclude_raw(): string {
+	$raw = get_option( CFFSP_OPT_EXCLUDE, '' );
+	return is_string( $raw ) ? $raw : '';
+}
+
+function cffsp_exclude_ids(): array {
+	$parts = preg_split( '/[^0-9]+/', cffsp_exclude_raw(), -1, PREG_SPLIT_NO_EMPTY );
+	$ids   = array_map( 'intval', $parts ? $parts : array() );
+	return array_values( array_unique( array_filter( $ids ) ) );
+}
+
+function cffsp_base_dir(): string {
+	return cffcr_base_dir();
+}
+
+/* -------------------------------------------------------------------------
+ * Gravity Forms data source
+ * ---------------------------------------------------------------------- */
+
+function cffsp_fetch_entries( ?int $form_id = null ) {
+	$form_id = $form_id ?: cffsp_form_id();
+
+	if ( ! class_exists( 'GFAPI' ) ) {
+		return new WP_Error( 'cffsp_no_gf', 'Gravity Forms is not active (GFAPI missing).' );
+	}
+
+	$all    = array();
+	$offset = 0;
+	while ( true ) {
+		$page = @GFAPI::get_entries( $form_id, array(), null, array( 'offset' => $offset, 'page_size' => 100 ) );
+		if ( is_wp_error( $page ) || ! is_array( $page ) || empty( $page ) ) {
+			break;
+		}
+		foreach ( $page as $entry ) {
+			if ( is_array( $entry ) ) {
+				$all[] = $entry;
+			}
+		}
+		if ( count( $page ) < 100 ) {
+			break;
+		}
+		$offset += 100;
+	}
+
+	if ( empty( $all ) ) {
+		return new WP_Error( 'cffsp_no_entries', 'No entries were returned for form ' . $form_id . '.' );
+	}
+
+	$exclude = cffsp_exclude_ids();
+	if ( ! empty( $exclude ) ) {
+		$all = array_values(
+			array_filter(
+				$all,
+				static function ( $entry ) use ( $exclude ) {
+					return ! in_array( (int) ( $entry['id'] ?? 0 ), $exclude, true );
+				}
+			)
+		);
+	}
+
+	if ( empty( $all ) ) {
+		return new WP_Error( 'cffsp_no_entries', 'All entries for form ' . $form_id . ' are excluded.' );
+	}
+
+	// Sort by Company Name (field ID 1) alphabetically.
+	usort(
+		$all,
+		static function ( $a, $b ) {
+			$va = cffcr_clean( $a['1'] ?? '' );
+			$vb = cffcr_clean( $b['1'] ?? '' );
+			return strcasecmp( $va, $vb );
+		}
+	);
+
+	return $all;
+}
+
+function cffsp_form( int $form_id ) {
+	if ( ! class_exists( 'GFAPI' ) ) {
+		return null;
+	}
+	$form = GFAPI::get_form( $form_id );
+	return is_array( $form ) ? $form : null;
+}
+
+function cffsp_field_map( $form ): array {
+	$map = array();
+	if ( ! is_array( $form ) ) {
+		return $map;
+	}
+	foreach ( (array) ( $form['fields'] ?? array() ) as $field ) {
+		$id    = is_object( $field ) ? ( $field->id ?? null ) : ( $field['id'] ?? null );
+		$label = is_object( $field ) ? ( $field->label ?? '' ) : ( $field['label'] ?? '' );
+		$map[ strtolower( trim( (string) $label ) ) ] = (string) $id;
+	}
+	return $map;
+}
+
+function cffsp_entry_value( array $entry, array $map, string $label ): string {
+	$key = strtolower( trim( $label ) );
+	if ( ! isset( $map[ $key ] ) || '' === $map[ $key ] ) {
+		return '';
+	}
+	$fid = $map[ $key ];
+	$v   = $entry[ $fid ] ?? '';
+	if ( is_array( $v ) ) {
+		$parts = array();
+		foreach ( $v as $item ) {
+			$t = cffcr_clean( $item );
+			if ( '' !== $t ) {
+				$parts[] = $t;
+			}
+		}
+		$v = implode( ', ', $parts );
+	} else {
+		$v = cffcr_clean( $v );
+	}
+	return (string) $v;
+}
+
+function cffsp_quantity( array $entry ): string {
+	$v = $entry['17'] ?? '';
+	if ( is_array( $v ) ) {
+		$parts = array();
+		foreach ( $v as $item ) {
+			$t = cffcr_clean( $item );
+			if ( '' !== $t ) {
+				$parts[] = $t;
+			}
+		}
+		$v = implode( ', ', $parts );
+	} else {
+		$v = cffcr_clean( $v );
+	}
+	return (string) $v;
+}
+function cffsp_email_address( array $entry ): string {
+	$v = $entry['5'] ?? '';
+	if ( is_array( $v ) ) {
+		$parts = array();
+		foreach ( $v as $item ) {
+			$t = cffcr_clean( $item );
+			if ( '' !== $t ) {
+				$parts[] = $t;
+			}
+		}
+		$v = implode( ', ', $parts );
+	} else {
+		$v = cffcr_clean( $v );
+	}
+	return (string) $v;
+}
+function cffsp_phone_number( array $entry ): string {
+	$v = $entry['11'] ?? '';
+	if ( is_array( $v ) ) {
+		$parts = array();
+		foreach ( $v as $item ) {
+			$t = cffcr_clean( $item );
+			if ( '' !== $t ) {
+				$parts[] = $t;
+			}
+		}
+		$v = implode( ', ', $parts );
+	} else {
+		$v = cffcr_clean( $v );
+	}
+	return (string) $v;
+}
+function cffsp_company_name( array $entry ): string {
+	$v = $entry['1'] ?? '';
+	if ( is_array( $v ) ) {
+		$parts = array();
+		foreach ( $v as $item ) {
+			$t = cffcr_clean( $item );
+			if ( '' !== $t ) {
+				$parts[] = $t;
+			}
+		}
+		$v = implode( ', ', $parts );
+	} else {
+		$v = cffcr_clean( $v );
+	}
+	return (string) $v;
+}
+function cffsp_payment_method( array $entry ): string {
+	$v = $entry['7'] ?? '';
+	if ( is_array( $v ) ) {
+		$parts = array();
+		foreach ( $v as $item ) {
+			$t = cffcr_clean( $item );
+			if ( '' !== $t ) {
+				$parts[] = $t;
+			}
+		}
+		$v = implode( ', ', $parts );
+	} else {
+		$v = cffcr_clean( $v );
+	}
+	$method = (string) $v;
+	if ( 'Pay by Invoice' === $method ) {
+		$status = cffsp_payment( $entry, 'payment_status' );
+		if ( 'Paid' === $status ) {
+			return 'Bank Transfer';
+		}
+	}
+	return $method;
+}
+function cffsp_payment_amount( array $entry ): string {
+	$v = $entry['16'] ?? '';
+	if ( is_array( $v ) ) {
+		$parts = array();
+		foreach ( $v as $item ) {
+			$t = cffcr_clean( $item );
+			if ( '' !== $t ) {
+				$parts[] = $t;
+			}
+		}
+		$v = implode( ', ', $parts );
+	} else {
+		$v = cffcr_clean( $v );
+	}
+	return (string) $v;
+}
+function cffsp_payment_status( array $entry ): string {
+	$status = cffsp_payment( $entry, 'payment_status' );
+	if ( 'Pay by Invoice' === cffsp_payment_method( $entry ) && 'Paid' !== $status ) {
+		return 'Outstanding';
+	}
+	return $status;
+}
+function cffsp_payment_date( array $entry ): string {
+	if ( 'Pay by Invoice' === cffsp_payment_method( $entry ) ) {
+		return 'TBC';
+	}
+	return cffsp_payment( $entry, 'payment_date' );
+}
+function cffsp_payment( array $entry, string $key ): string {
+	$v = $entry[ $key ] ?? '';
+	if ( is_array( $v ) ) {
+		$parts = array();
+		foreach ( $v as $item ) {
+			$t = cffcr_clean( $item );
+			if ( '' !== $t ) {
+				$parts[] = $t;
+			}
+		}
+		$v = implode( ', ', $parts );
+	} else {
+		$v = cffcr_clean( $v );
+	}
+	return (string) $v;
+}
+
+function cffsp_signature( array $entry ): string {
+	$parts = array( 'id=' . ( $entry['id'] ?? '' ) );
+	foreach ( $entry as $key => $value ) {
+		if ( is_array( $value ) ) {
+			$value = wp_json_encode( $value );
+		}
+		$parts[] = (string) $key . '=' . $value;
+	}
+	return hash( 'sha256', implode( '|', $parts ) );
+}
+
+/* -------------------------------------------------------------------------
+ * Columns / rows
+ * ---------------------------------------------------------------------- */
+
+function cffsp_unique_text( string $value ): string {
+	$value = trim( $value );
+	if ( preg_match( '/^(.+?)(?:\s*\1)+$/su', $value, $m ) ) {
+		$value = trim( $m[1] );
+	}
+
+	$parts  = preg_split( '/\s*(?:[;|]|,|\R)\s*/u', $value, -1, PREG_SPLIT_NO_EMPTY );
+	$unique = array();
+	foreach ( $parts as $part ) {
+		$key = mb_strtolower( $part );
+		if ( ! isset( $unique[ $key ] ) ) {
+			$unique[ $key ] = $part;
+		}
+	}
+
+	return implode( ', ', array_values( $unique ) );
+}
+
+function cffsp_package( array $entry ): string {
+	$raw = $entry['6'] ?? '';
+	if ( is_array( $raw ) ) {
+		$raw = (string) ( reset( $raw ) ?: '' );
+	}
+	$value = explode( '|', cffcr_clean( $raw ) )[0];
+	$value = preg_replace( '/\s*,\s*\d+(?:\.\d+)?\s*$/', '', (string) $value );
+	$value = preg_replace( '/\s*\([^()]*£[^()]*\)/u', '', (string) $value );
+	return cffsp_unique_text( trim( (string) $value ) );
+}
+
+function cffsp_field( array $entry, string $id ): string {
+	$v = $entry[ $id ] ?? '';
+	if ( is_array( $v ) ) {
+		$parts = array();
+		foreach ( $v as $item ) {
+			$t = cffcr_clean( $item );
+			if ( '' !== $t ) {
+				$parts[] = $t;
+			}
+		}
+		return implode( ', ', $parts );
+	}
+	return cffcr_clean( $v );
+}
+
+function cffsp_columns(): array {
+	return array(
+		'Company Name',
+		'First Name',
+		'Last Name',
+		'Email Address',
+		'Phone Number',
+		'Sponsorship Package',
+		'Quantity',
+		'VAT',
+		'Total',
+		'Payment Date',
+		'Payment Status',
+		'Payment Method',
+	);
+}
+
+function cffsp_vat( array $entry ): string {
+	$raw = cffsp_field( $entry, '18' );
+	if ( '' !== $raw ) {
+		return cffsp_money( $raw );
+	}
+	// Fallback: field 18 (VAT) is empty for this entry (often a calculated/read-only field
+	// that did not compute). Derive VAT from package price x quantity vs total.
+	$package_raw = $entry['6'] ?? '';
+	if ( is_array( $package_raw ) ) {
+		$package_raw = (string) ( reset( $package_raw ) ?: '' );
+	}
+	$package_raw = cffcr_clean( $package_raw );
+	$price = 0.0;
+	if ( preg_match( '/£\s*([\d,]+(?:\.\d+)?)/', $package_raw, $m ) ) {
+		$price = (float) str_replace( ',', '', $m[1] );
+	}
+	$qty = (float) cffsp_quantity( $entry );
+	if ( $qty <= 0 ) {
+		$qty = 1;
+	}
+	$total_raw = cffsp_payment_amount( $entry );
+	$total_plain = str_replace( array( '£', ',', ' ' ), '', $total_raw );
+	$total = is_numeric( $total_plain ) ? (float) $total_plain : 0.0;
+
+	$vat = 0.0;
+	if ( $price > 0 && $total > 0 ) {
+		// VAT = Total - (price x quantity), clamped to >= 0.
+		$pre_vat = $price * $qty;
+		$vat = $total - $pre_vat;
+		if ( $vat < 0 ) {
+			$vat = 0.0;
+		}
+	} elseif ( $total > 0 ) {
+		// Last resort: assume 20% UK VAT.
+		$vat = $total * ( 20 / 120 );
+	}
+	if ( $vat <= 0 ) {
+		return '';
+	}
+	return '£' . number_format( $vat, 2, '.', ',' );
+}
+
+function cffsp_money( string $value ): string {
+	$raw   = trim( $value );
+	$plain = str_replace( array( '£', ',', ' ' ), '', $raw );
+	if ( '' === $plain || ! is_numeric( $plain ) ) {
+		return $raw;
+	}
+	return '£' . number_format( (float) $plain, 2, '.', ',' );
+}
+
+function cffsp_xlsx_cell( $cell, int $i ): array {
+	if ( in_array( $i, array( 7, 8 ), true ) ) {
+		$plain = str_replace( array( '£', ',', ' ' ), '', (string) $cell );
+		if ( '' !== $plain && is_numeric( $plain ) ) {
+			return cffcr_cell( $plain, true, 4 );
+		}
+	}
+	return cffcr_cell( $cell, 6 === $i, 0 );
+}
+
+function cffsp_excel_columns(): array {
+	$widths = array(
+		'Company Name'        => 20,
+		'Email Address'       => 34,
+		'Sponsorship Package' => 55,
+	);
+	$columns = array();
+	foreach ( cffsp_columns() as $header ) {
+		$columns[] = array( 'header' => $header, 'width' => $widths[ $header ] ?? 20 );
+	}
+	return $columns;
+}
+
+function cffsp_rows( array $entries ): array {
+	$rows = array();
+	if ( empty( $entries ) ) {
+		return $rows;
+	}
+
+	foreach ( $entries as $entry ) {
+		$rows[] = array(
+			cffsp_company_name( $entry ),
+			cffsp_field( $entry, '10' ),
+			cffsp_field( $entry, '13' ),
+			cffsp_email_address( $entry ),
+			cffsp_phone_number( $entry ),
+			cffsp_package( $entry ),
+			cffsp_quantity( $entry ),
+			cffsp_vat( $entry ),
+			cffsp_money( cffsp_payment_amount( $entry ) ),
+			cffsp_payment_date( $entry ),
+			cffsp_payment_status( $entry ),
+			cffsp_payment_method( $entry ),
+		);
+	}
+
+	return $rows;
+}
+
+/* -------------------------------------------------------------------------
+ * Files
+ * ---------------------------------------------------------------------- */
+
+function cffsp_files(): array {
+	$dir = cffsp_base_dir();
+
+	return array(
+		'csv'         => array(
+			'path'  => $dir . '/awards-sponsorship-entries.csv',
+			'label' => 'Sponsorship orders (CSV)',
+			'mime'  => 'text/csv; charset=utf-8',
+			'ext'   => 'csv',
+		),
+		'xlsx'        => array(
+			'path'  => $dir . '/awards-sponsorship-entries.xlsx',
+			'label' => 'Sponsorship orders (Excel workbook)',
+			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			'ext'   => 'xlsx',
+		),
+		'report'      => array(
+			'path'  => $dir . '/awards-sponsorship-report.html',
+			'label' => 'Sponsorship report (HTML)',
+			'mime'  => 'text/html; charset=utf-8',
+			'ext'   => 'html',
+		),
+		'recent-csv'  => array(
+			'path'  => $dir . '/recent-sponsorship-additions.csv',
+			'label' => 'Recent additions (CSV)',
+			'mime'  => 'text/csv; charset=utf-8',
+			'ext'   => 'csv',
+		),
+		'recent-xlsx' => array(
+			'path'  => $dir . '/recent-sponsorship-additions.xlsx',
+			'label' => 'Recent additions (Excel)',
+			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			'ext'   => 'xlsx',
+		),
+	);
+}
+
+function cffsp_stream( string $key, bool $inline = false ): void {
+	$files = cffsp_files();
+	if ( ! isset( $files[ $key ] ) ) {
+		wp_die( 'Unknown file.', 'Sponsorship Report', array( 'response' => 404 ) );
+	}
+	cffcr_send_file( $files[ $key ], $inline );
+}
+
+/* -------------------------------------------------------------------------
+ * Context / HTML
+ * ---------------------------------------------------------------------- */
+
+function cffsp_context( array $entries ): array {
+	$form_id = (int) ( $entries[0]['form_id'] ?? cffsp_form_id() );
+	$form    = cffsp_form( $form_id );
+	$map     = cffsp_field_map( $form );
+
+	$sponsorship = 0;
+	$amount  = 0.0;
+	$paid    = 0;
+	foreach ( $entries as $entry ) {
+		$sponsorship += (int) cffsp_quantity( $entry );
+		$amount  += (float) cffsp_payment_amount( $entry );
+		if ( 'Paid' === cffsp_payment_status( $entry ) ) {
+			$paid++;
+		}
+	}
+
+	return array(
+		'entries'       => $entries,
+		'total_entries' => count( $entries ),
+		'sponsorship'       => $sponsorship,
+		'amount'        => $amount,
+		'paid'          => $paid,
+		'form_id'       => $form_id,
+		'form_name'     => is_array( $form ) ? ( $form['title'] ?? 'Sponsorship Report' ) : 'Sponsorship Report',
+		'stamp'         => date( 'j M Y' ),
+		'excluded'      => cffsp_exclude_ids(),
+	);
+}
+
+function cffsp_html( array $ctx, array $changed ): string {
+	$out = array();
+	$add = static function ( string $line ) use ( &$out ): void {
+		$out[] = $line;
+	};
+
+	$entries = $ctx['entries'];
+
+	/* hero */
+	$add( '  <header class="hero">' );
+	$add( '    <p class="eyebrow">Form ' . (int) $ctx['form_id'] . ' &middot; Entry report</p>' );
+	$add( '    <h1>' . esc_html( $ctx['form_name'] ) . '</h1>' );
+	$add( "    <p class=\"sub\">Find out who's bought sponsorship packages for The Yorkshire Wedding Awards at Headingley Stadium on Saturday 28th November 2026. All information generated from Gravity Forms.</p>" );
+	$add( '    <div class="chiprow">' );
+	$add( '      <span class="chip"><span class="dot"></span> Reporting date <b>' . esc_html( $ctx['stamp'] ) . '</b></span>' );
+	$add( '      <span class="chip"><b>' . (int) $ctx['total_entries'] . '</b> entries included</span>' );
+	if ( ! empty( $ctx['excluded'] ) ) {
+		$add( '      <span class="chip"><b>' . count( $ctx['excluded'] ) . '</b> excluded</span>' );
+	}
+	$add( '    </div>' );
+	$add( '  </header>' );
+	$add( '' );
+
+	/* summary line */
+	$add( '  <div class="chiprow" style="margin: 14px 0 20px;">' );
+	$add( '    <span class="chip">Packages sold <b>' . (int) $ctx['sponsorship'] . '</b> <span style="color:var(--muted)">(' . (int) $ctx['total_entries'] . ' orders)</span></span>' );
+	$add( '    <span class="chip">Revenue <b>&pound;' . esc_html( number_format( (float) $ctx['amount'], 2 ) ) . '</b></span>' );
+	$add( '    <span class="chip">Paid <b>' . (int) $ctx['paid'] . '</b> <span style="color:var(--muted)">of ' . (int) $ctx['total_entries'] . ' orders</span></span>' );
+	$add( '    <span class="chip">Orders <b>' . (int) $ctx['total_entries'] . '</b></span>' );
+	$add( '  </div>' );
+	$add( '' );
+
+	/* sort / filter toolbar */
+	$add( '<div class="toolbar sponsorship-toolbar">' );
+	$add( '  <div class="switch">' );
+	$add( '    <button type="button" data-mode="alpha" aria-pressed="true">Alphabetical</button>' );
+	$add( '    <button type="button" data-mode="newest" aria-pressed="false">Newest first</button>' );
+	$add( '    <button type="button" data-mode="oldest" aria-pressed="false">Oldest first</button>' );
+	$add( '    <button type="button" data-mode="outstanding" aria-pressed="false">Outstanding</button>' );
+	$add( '  </div>' );
+	$add( '  <span class="hint">Sort or filter the order list</span>' );
+	$add( '</div>' );
+
+	/* spreadsheet-style table */
+	$add( '<div class="table-scroll">' );
+	$add( '  <table class="flat">' );
+	$add( '    <thead><tr>' );
+	foreach ( cffsp_columns() as $col ) {
+		$add( '      <th>' . esc_html( $col ) . '</th>' );
+	}
+	$add( '    </tr></thead>' );
+	$add( '    <tbody id="sponsorship-tbody">' );
+
+	$rows = cffsp_rows( $entries );
+	foreach ( $entries as $i => $entry ) {
+		$row     = $rows[ $i ];
+		$company = cffsp_company_name( $entry );
+		$status  = cffsp_payment_status( $entry );
+		$entryDate = $entry['date_created'] ?? ( $entry['date'] ?? '' );
+		$date      = is_numeric( $entryDate ) ? (int) $entryDate : (int) strtotime( (string) $entryDate );
+		$add( '      <tr data-company="' . esc_attr( $company ) . '" data-date="' . $date . '" data-status="' . esc_attr( $status ) . '">' );
+		foreach ( $row as $j => $cell ) {
+			if ( 10 === $j ) {
+				$cls = 'Paid' === $status ? 'status-paid' : ( 'Outstanding' === $status ? 'status-outstanding' : '' );
+				$add( '        <td><span class="' . $cls . '">' . esc_html( $cell ) . '</span></td>' );
+			} else {
+				$add( '        <td>' . esc_html( $cell ) . '</td>' );
+			}
+		}
+		$add( '      </tr>' );
+	}
+
+	$add( '    </tbody>' );
+	$add( '  </table>' );
+	$add( '</div>' );
+
+	$add( '<script>' );
+	$add( '(function () {' );
+	$add( '  var tbody = document.getElementById("sponsorship-tbody");' );
+	$add( '  if (!tbody) return;' );
+	$add( '  var rows = Array.prototype.slice.call(tbody.querySelectorAll("tr"));' );
+	$add( '  var buttons = document.querySelectorAll(".sponsorship-toolbar .switch button");' );
+	$add( '  function setActive(mode) {' );
+	$add( '    buttons.forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-mode") === mode ? "true" : "false"); });' );
+	$add( '  }' );
+	$add( '  function apply(mode) {' );
+	$add( '    if (mode === "newest") {' );
+	$add( '      rows.forEach(function (r) { r.style.display = ""; });' );
+	$add( '      rows.sort(function (a, b) { return (parseInt(b.getAttribute("data-date") || "0", 10) - parseInt(a.getAttribute("data-date") || "0", 10)); });' );
+	$add( '    } else if (mode === "oldest") {' );
+	$add( '      rows.forEach(function (r) { r.style.display = ""; });' );
+	$add( '      rows.sort(function (a, b) { return (parseInt(a.getAttribute("data-date") || "0", 10) - parseInt(b.getAttribute("data-date") || "0", 10)); });' );
+	$add( '    } else if (mode === "outstanding") {' );
+	$add( '      rows.forEach(function (r) { r.style.display = (r.getAttribute("data-status") === "Outstanding") ? "" : "none"; });' );
+	$add( '      rows.sort(function (a, b) { return (a.getAttribute("data-company") || "").localeCompare(b.getAttribute("data-company") || ""); });' );
+	$add( '    } else {' );
+	$add( '      rows.forEach(function (r) { r.style.display = ""; });' );
+	$add( '      rows.sort(function (a, b) { return (a.getAttribute("data-company") || "").localeCompare(b.getAttribute("data-company") || ""); });' );
+	$add( '    }' );
+	$add( '    rows.forEach(function (r) { tbody.appendChild(r); });' );
+	$add( '    setActive(mode);' );
+	$add( '  }' );
+	$add( '  buttons.forEach(function (b) { b.addEventListener("click", function () { apply(b.getAttribute("data-mode")); }); });' );
+	$add( '  apply("alpha");' );
+	$add( '})();' );
+	$add( '</script>' );
+
+	if ( ! empty( $changed ) ) {
+		$add( '<h2>Recent additions</h2>' );
+		$add( '<p class="cffcr-muted">' . count( $changed ) . ' new or updated order(s).</p>' );
+	}
+
+	$body     = implode( "\r\n", $out );
+	$template = (string) file_get_contents( __DIR__ . '/report-template.html' );
+	return str_replace( array( '{{TITLE}}', '{{SECTION}}', '{{BODY}}' ), array( esc_html( 'Awards Sponsorship' ), 'Sponsorship Report', $body ), $template );
+}
+/* -------------------------------------------------------------------------
+ * Generate
+ * ---------------------------------------------------------------------- */
+
+function cffsp_generate() {
+	$form_id = cffsp_form_id();
+	$entries = cffsp_fetch_entries( $form_id );
+	if ( is_wp_error( $entries ) ) {
+		return $entries;
+	}
+	if ( empty( $entries ) ) {
+		return new WP_Error( 'cffsp_no_entries', 'No entries were returned for form ' . $form_id . '.' );
+	}
+
+	$ctx = cffsp_context( $entries );
+
+	$state     = get_option( CFFSP_OPT_STATE, array() );
+	$known     = ( is_array( $state ) && isset( $state['sigs'] ) && is_array( $state['sigs'] ) ) ? $state['sigs'] : array();
+	$first_run = empty( $known );
+	$current   = array();
+	$new_ids   = array();
+	$updated_ids = array();
+
+	foreach ( $entries as $entry ) {
+		$key            = (string) ( $entry['id'] ?? '' );
+		$signature      = cffsp_signature( $entry );
+		$current[ $key ] = $signature;
+		if ( ! isset( $known[ $key ] ) ) {
+			$new_ids[] = $key;
+		} elseif ( $known[ $key ] !== $signature ) {
+			$updated_ids[] = $key;
+		}
+	}
+
+	$removed_ids = array_values( array_diff( array_keys( $known ), array_keys( $current ) ) );
+	$changed_ids = array_merge( $new_ids, $updated_ids );
+
+	$changed = array();
+	if ( ! $first_run ) {
+		foreach ( $entries as $entry ) {
+			if ( in_array( (string) ( $entry['id'] ?? '' ), $changed_ids, true ) ) {
+				$changed[] = $entry;
+			}
+		}
+	}
+
+	$files    = cffsp_files();
+	$warnings = array();
+
+	$rows = cffsp_rows( $entries );
+	try {
+		cffcr_write_file( $files['csv']['path'], cffcr_csv( $rows, cffsp_columns() ) );
+	} catch ( Exception $e ) {
+		return new WP_Error( 'cffsp_write_failed', $e->getMessage() );
+	}
+
+	try {
+		cffcr_write_xlsx(
+			$files['xlsx']['path'],
+			array(
+				array(
+					'name'    => 'Sponsorship',
+					'columns' => cffsp_excel_columns(),
+					'rows'    => array_map( static function ( $row ) {
+						$cells = array();
+						foreach ( $row as $i => $cell ) {
+							$cells[] = cffsp_xlsx_cell( $cell, $i );
+						}
+						return $cells;
+					}, $rows ),
+					'filter'  => true,
+				),
+			)
+		);
+	} catch ( Exception $e ) {
+		$warnings[] = 'Excel workbook not written: ' . $e->getMessage();
+	}
+
+	$recent_rows = cffsp_rows( $changed );
+	try {
+		cffcr_write_file( $files['recent-csv']['path'], cffcr_csv( $recent_rows, cffsp_columns() ) );
+	} catch ( Exception $e ) {
+		return new WP_Error( 'cffsp_write_failed', $e->getMessage() );
+	}
+
+	try {
+		cffcr_write_xlsx(
+			$files['recent-xlsx']['path'],
+			array(
+				array(
+					'name'    => 'Recent additions',
+					'columns' => cffsp_excel_columns(),
+					'rows'    => array_map( static function ( $row ) {
+						$cells = array();
+						foreach ( $row as $i => $cell ) {
+							$cells[] = cffsp_xlsx_cell( $cell, $i );
+						}
+						return $cells;
+					}, $recent_rows ),
+					'filter'  => true,
+				),
+			)
+		);
+	} catch ( Exception $e ) {
+		$warnings[] = 'Recent additions workbook not written: ' . $e->getMessage();
+	}
+
+	try {
+		cffcr_write_file( $files['report']['path'], cffsp_html( $ctx, $changed ) );
+	} catch ( Exception $e ) {
+		return new WP_Error( 'cffsp_write_failed', $e->getMessage() );
+	}
+
+	update_option(
+		CFFSP_OPT_STATE,
+		array(
+			'form_id' => $form_id,
+			'updated' => current_time( 'mysql' ),
+			'sigs'    => $current,
+		),
+		false
+	);
+
+	$summary = array(
+		'time'        => current_time( 'mysql' ),
+		'form_id'     => $form_id,
+		'total'       => count( $entries ),
+		'entries'     => count( $entries ),
+		'sponsorship'     => $ctx['sponsorship'],
+		'amount'      => $ctx['amount'],
+		'paid'        => $ctx['paid'],
+		'first_run'   => $first_run,
+		'new'         => count( $new_ids ),
+		'updated'     => count( $updated_ids ),
+		'removed'     => count( $removed_ids ),
+		'recent_rows' => count( $recent_rows ),
+		'warnings'    => $warnings,
+		'recent'      => array_map(
+			static function ( $row ) {
+				return array(
+					'company' => $row[0],
+					'first'   => $row[1],
+					'last'    => $row[2],
+					'sponsorship' => $row[6],
+					'amount'  => $row[8],
+				);
+			},
+			array_slice( $recent_rows, 0, 25 )
+		),
+	);
+
+	update_option( CFFSP_OPT_LAST, $summary, false );
+
+	return $summary;
+}
+
+/* -------------------------------------------------------------------------
+ * Download URL
+ * ---------------------------------------------------------------------- */
+
+function cffsp_download_url( string $key, bool $inline = false ): string {
+	$args = array(
+		'action'   => 'cffsp_download',
+		'file'     => $key,
+		'_wpnonce' => wp_create_nonce( 'cffsp_download' ),
+	);
+	if ( $inline ) {
+		$args['inline'] = '1';
+	}
+	return add_query_arg( $args, admin_url( 'admin-post.php' ) );
+}
+
+/* -------------------------------------------------------------------------
+ * Admin page
+ * ---------------------------------------------------------------------- */
+
+function cffsp_render_page(): void {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( 'You do not have permission to view this page.' );
+	}
+
+	$last   = get_option( CFFSP_OPT_LAST, array() );
+	$files  = cffsp_files();
+	$notice = get_transient( 'cffsp_notice_' . get_current_user_id() );
+	if ( $notice ) {
+		delete_transient( 'cffsp_notice_' . get_current_user_id() );
+	}
+	?>
+	<div class="wrap cffcr">
+		<h1>Sponsorship Report</h1>
+
+		<?php if ( is_array( $notice ) ) : ?>
+			<div class="notice notice-<?php echo esc_attr( $notice['type'] ); ?> is-dismissible">
+				<p><?php echo esc_html( $notice['message'] ); ?></p>
+			</div>
+		<?php endif; ?>
+
+		<?php if ( ! empty( $last['warnings'] ) ) : ?>
+			<div class="notice notice-warning">
+				<p><?php echo esc_html( implode( ' ', (array) $last['warnings'] ) ); ?></p>
+			</div>
+		<?php endif; ?>
+
+		<?php if ( ! empty( $last['time'] ) ) : ?>
+			<p class="cffcr-muted">
+				Last refreshed <strong><?php echo esc_html( mysql2date( 'j M Y, H:i', $last['time'] ) ); ?></strong>
+				&middot; form <?php echo (int) $last['form_id']; ?>
+				&middot; <?php echo (int) $last['total']; ?> entries retrieved
+			</p>
+
+			<div class="cffcr-cards">
+				<div class="cffcr-card">
+					<p class="l">Packages sold</p>
+					<div class="v"><?php echo (int) ( $last['sponsorship'] ?? 0 ); ?></div>
+					<p class="s"><?php echo (int) ( $last['entries'] ?? 0 ); ?> orders</p>
+				</div>
+				<div class="cffcr-card">
+					<p class="l">Revenue</p>
+					<div class="v">&pound;<?php echo esc_html( number_format( (float) ( $last['amount'] ?? 0 ), 2 ) ); ?></div>
+					<p class="s">Across all orders</p>
+				</div>
+				<div class="cffcr-card <?php echo ( $last['paid'] ?? 0 ) < ( $last['entries'] ?? 0 ) ? 'warn' : ''; ?>">
+					<p class="l">Paid</p>
+					<div class="v"><?php echo (int) ( $last['paid'] ?? 0 ); ?></div>
+					<p class="s">of <?php echo (int) ( $last['entries'] ?? 0 ); ?> orders</p>
+				</div>
+				<div class="cffcr-card">
+					<p class="l">Orders</p>
+					<div class="v"><?php echo (int) ( $last['entries'] ?? 0 ); ?></div>
+					<p class="s">form submissions</p>
+				</div>
+			</div>
+		<?php else : ?>
+			<p class="cffcr-muted">No sponsorship report has been generated yet. Press <strong>Refresh now</strong> to build the first one.</p>
+		<?php endif; ?>
+
+		<h2>Refresh</h2>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="cffsp_refresh">
+			<?php wp_nonce_field( 'cffsp_refresh' ); ?>
+
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><label for="cffsp_form_id">Form ID</label></th>
+					<td>
+						<input type="number" min="1" step="1" class="small-text" id="cffsp_form_id" name="cffsp_form_id" value="<?php echo (int) cffsp_form_id(); ?>">
+						<p class="description">Gravity Forms form that holds the sponsorship packages (default 8).</p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="cffsp_exclude">Excluded entry IDs</label></th>
+					<td>
+						<input type="text" class="regular-text" id="cffsp_exclude" name="cffsp_exclude" value="<?php echo esc_attr( cffsp_exclude_raw() ); ?>">
+						<p class="description">Comma separated, e.g. <code>1, 2</code>. Test or duplicate submissions listed here are left out of every file.</p>
+					</td>
+				</tr>
+			</table>
+
+			<p class="submit">
+				<button type="submit" class="button button-primary button-hero">Refresh now</button>
+				<span class="cffcr-muted">Reads the entries, rebuilds all five files and records what changed.</span>
+			</p>
+		</form>
+
+		<h2>Files</h2>
+		<table class="widefat striped cffcr-files">
+			<tbody>
+			<?php foreach ( $files as $key => $file ) : ?>
+				<?php
+				$exists = is_readable( $file['path'] );
+				$when   = $exists ? wp_date( 'j M Y, H:i', filemtime( $file['path'] ) ) : '';
+				$size   = $exists ? size_format( filesize( $file['path'] ) ) : '';
+				?>
+				<tr>
+					<td><strong><?php echo esc_html( $file['label'] ); ?></strong></td>
+					<td><?php echo $exists ? esc_html( $when ) : '<span class="cffcr-muted">not generated yet</span>'; ?></td>
+					<td><?php echo $exists ? esc_html( $size ) : ''; ?></td>
+					<td>
+						<?php if ( $exists ) : ?>
+							<a class="button button-small" href="<?php echo esc_url( cffsp_download_url( $key ) ); ?>">Download</a>
+							<?php if ( 'report' === $key ) : ?>
+								<a class="button button-small" href="<?php echo esc_url( cffsp_download_url( $key, true ) ); ?>" target="_blank" rel="noopener">Open in new tab</a>
+							<?php endif; ?>
+						<?php endif; ?>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+
+		<h2>Changes Since The Last Refresh</h2>
+		<?php if ( empty( $last ) ) : ?>
+			<p class="cffcr-muted">Nothing recorded yet.</p>
+		<?php elseif ( ! empty( $last['first_run'] ) ) : ?>
+			<p class="cffcr-muted">This was the baseline run, so no changes were listed. From now on only new or edited submissions appear here.</p>
+		<?php elseif ( empty( $last['recent_rows'] ) ) : ?>
+			<p class="cffcr-muted">No changes since the last refresh<?php echo $last['removed'] > 0 ? ' (' . (int) $last['removed'] . ' entr' . ( 1 === (int) $last['removed'] ? 'y' : 'ies' ) . ' removed from the form)' : ''; ?>.</p>
+		<?php else : ?>
+			<p class="cffcr-muted">
+				<?php echo (int) $last['new']; ?> new &middot;
+				<?php echo (int) $last['updated']; ?> updated &middot;
+				<?php echo (int) $last['removed']; ?> removed &middot;
+				<?php echo (int) $last['recent_rows']; ?> row<?php echo 1 === (int) $last['recent_rows'] ? '' : 's'; ?> listed.
+			</p>
+			<table class="widefat striped">
+				<thead>
+					<tr><th>Company</th><th>First Name</th><th>Last Name</th><th>Sponsorship</th><th>Amount</th></tr>
+				</thead>
+				<tbody>
+				<?php foreach ( $last['recent'] as $row ) : ?>
+					<tr>
+						<td><?php echo esc_html( $row['company'] ); ?></td>
+						<td><?php echo esc_html( $row['first'] ); ?></td>
+						<td><?php echo esc_html( $row['last'] ); ?></td>
+						<td><?php echo (int) $row['sponsorship']; ?></td>
+						<td><?php echo esc_html( $row['amount'] ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		<?php endif; ?>
+
+		<h2>Baseline</h2>
+		<p class="cffcr-muted">
+			Clearing the baseline makes the next refresh start from scratch: every submission is treated as already known,
+			so the recent-additions files come back empty.
+		</p>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('Clear the stored baseline? The next refresh will list no changes.');">
+			<input type="hidden" name="action" value="cffsp_reset">
+			<?php wp_nonce_field( 'cffsp_reset' ); ?>
+			<button type="submit" class="button">Clear baseline</button>
+		</form>
+	</div>
+
+	<style>
+		.cffcr .cffcr-muted { color: #646970; }
+		.cffcr-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin: 14px 0 26px; max-width: 900px; }
+		.cffcr-card { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 1px rgba(0,0,0,.04); }
+		.cffcr-card .l { margin: 0 0 6px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #646970; }
+		.cffcr-card .v { font-size: 28px; font-weight: 600; line-height: 1; }
+		.cffcr-card .s { margin: 6px 0 0; font-size: 12px; color: #646970; }
+		.cffcr-card.warn .v { color: #b32d2e; }
+		.cffcr-files td { vertical-align: middle; }
+	</style>
+	<?php
+}
+
+/* -------------------------------------------------------------------------
+ * Actions
+ * ---------------------------------------------------------------------- */
+
+add_action(
+	'admin_post_cffsp_refresh',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'You do not have permission to do that.' );
+		}
+		check_admin_referer( 'cffsp_refresh' );
+
+		if ( isset( $_POST['cffsp_form_id'] ) ) {
+			update_option( CFFSP_OPT_FORM, max( 1, (int) $_POST['cffsp_form_id'] ), false );
+		}
+		if ( isset( $_POST['cffsp_exclude'] ) ) {
+			$raw = sanitize_text_field( wp_unslash( $_POST['cffsp_exclude'] ) );
+			update_option( CFFSP_OPT_EXCLUDE, $raw, false );
+		}
+
+		$result = cffsp_generate();
+
+		if ( function_exists( 'cffcr_schedule_delayed_refresh' ) ) {
+			cffcr_schedule_delayed_refresh();
+		}
+
+		if ( is_wp_error( $result ) ) {
+			$notice = array(
+				'type'    => 'error',
+				'message' => 'Nothing was generated: ' . $result->get_error_message(),
+			);
+		} else {
+			$message = sprintf(
+				'Report refreshed: %d orders, %d packages, %s revenue.',
+				$result['entries'],
+				$result['sponsorship'],
+				number_format( (float) $result['amount'], 2 )
+			);
+			if ( ! empty( $result['warnings'] ) ) {
+				$message .= ' ' . implode( ' ', $result['warnings'] );
+			}
+			$notice = array(
+				'type'    => empty( $result['warnings'] ) ? 'success' : 'warning',
+				'message' => $message,
+			);
+		}
+
+		set_transient( 'cffsp_notice_' . get_current_user_id(), $notice, 120 );
+		wp_safe_redirect( admin_url( 'admin.php?page=' . CFFSP_SLUG ) );
+		exit;
+	}
+);
+
+add_action(
+	'admin_post_cffsp_reset',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'You do not have permission to do that.' );
+		}
+		check_admin_referer( 'cffsp_reset' );
+
+		delete_option( CFFSP_OPT_STATE );
+		delete_option( CFFSP_OPT_LAST );
+
+		set_transient(
+			'cffsp_notice_' . get_current_user_id(),
+			array(
+				'type'    => 'success',
+				'message' => 'Baseline cleared. The next refresh will treat every submission as known.',
+			),
+			120
+		);
+
+		wp_safe_redirect( admin_url( 'admin.php?page=' . CFFSP_SLUG ) );
+		exit;
+	}
+);
+
+add_action(
+	'admin_post_cffsp_download',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'You do not have permission to download this file.' );
+		}
+		check_admin_referer( 'cffsp_download' );
+
+		$key    = isset( $_GET['file'] ) ? sanitize_key( wp_unslash( $_GET['file'] ) ) : '';
+		$inline = isset( $_GET['inline'] ) && '1' === $_GET['inline'];
+
+		cffsp_stream( $key, $inline );
+	}
+);
+
+/* -------------------------------------------------------------------------
+ * REST
+ * ---------------------------------------------------------------------- */
+
+add_action(
+	'rest_api_init',
+	static function () {
+		register_rest_route(
+			'cffsp/v1',
+			'/refresh',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
+				'callback'            => static function ( WP_REST_Request $request ) {
+					$params = (array) $request->get_json_params();
+
+					if ( isset( $params['form_id'] ) ) {
+						update_option( CFFSP_OPT_FORM, max( 1, (int) $params['form_id'] ), false );
+					}
+					if ( isset( $params['exclude'] ) ) {
+						$exclude = $params['exclude'];
+						if ( is_array( $exclude ) ) {
+							$exclude = implode( ',', array_map( 'intval', $exclude ) );
+						}
+						update_option( CFFSP_OPT_EXCLUDE, sanitize_text_field( (string) $exclude ), false );
+					}
+
+					$result = cffsp_generate();
+					if ( function_exists( 'cffcr_schedule_delayed_refresh' ) ) {
+						cffcr_schedule_delayed_refresh();
+					}
+					if ( is_wp_error( $result ) ) {
+						return new WP_Error( $result->get_error_code(), $result->get_error_message(), array( 'status' => 500 ) );
+					}
+					return new WP_REST_Response( $result, 200 );
+				},
+			)
+		);
+
+		register_rest_route(
+			'cffsp/v1',
+			'/status',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
+				'callback'            => static function () {
+					$files = array();
+					foreach ( cffsp_files() as $key => $file ) {
+						$files[ $key ] = array(
+							'exists' => is_readable( $file['path'] ),
+							'size'   => is_readable( $file['path'] ) ? filesize( $file['path'] ) : 0,
+							'mtime'  => is_readable( $file['path'] ) ? wp_date( 'c', filemtime( $file['path'] ) ) : null,
+						);
+					}
+					return new WP_REST_Response(
+						array(
+							'last'     => get_option( CFFSP_OPT_LAST, array() ),
+							'files'    => $files,
+							'form_id'  => cffsp_form_id(),
+							'excluded' => cffsp_exclude_ids(),
+						),
+						200
+					);
+				},
+			)
+		);
+
+		register_rest_route(
+			'cffsp/v1',
+			'/file/(?P<key>[a-z-]+)',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
+				'callback'            => static function ( WP_REST_Request $request ) {
+					$key   = $request->get_param( 'key' );
+					$files = cffsp_files();
+					if ( ! isset( $files[ $key ] ) || ! is_readable( $files[ $key ]['path'] ) ) {
+						return new WP_Error( 'cffsp_missing', 'File not generated yet.', array( 'status' => 404 ) );
+					}
+					cffcr_send_file( $files[ $key ], false );
+				},
+			)
+		);
+	}
+);
+
+/* -------------------------------------------------------------------------
+ * Menu
+ * ---------------------------------------------------------------------- */
+
+add_action(
+	'admin_menu',
+	static function () {
+		add_menu_page(
+			'Sponsorship Report',
+			'Sponsorship Report',
+			'manage_options',
+			CFFSP_SLUG,
+			'cffsp_render_page',
+			CFFSP_ICON,
+			29
+		);
+	}
+);
+
+/*
+ * Keep Sponsorship Report immediately below Ticket Report.
+ */
+add_filter(
+	'menu_order',
+	static function ( $order ) {
+		if ( ! in_array( CFFTCK_SLUG, $order, true ) || ! in_array( CFFSP_SLUG, $order, true ) ) {
+			return $order;
+		}
+		$order = array_values( array_diff( $order, array( CFFSP_SLUG ) ) );
+		$at    = array_search( CFFTCK_SLUG, $order, true );
+		if ( false !== $at ) {
+			array_splice( $order, (int) $at + 1, 0, array( CFFSP_SLUG ) );
+		}
+		return $order;
+	},
+	999
+);

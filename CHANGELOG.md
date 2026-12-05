@@ -1,0 +1,76 @@
+# Changelog / revision information
+
+Repository seeded on 2026-12-05 with plugin **v2.4.451**.
+
+> Note on earlier binaries: local builds before v2.4.439 reused the same
+> `cff-event-reports.zip` filename and were overwritten on the workstation, so
+> exact binaries for every pre-2.4.439 build were not retained locally. The
+> seeded source contains those behaviours (listed under the baseline below).
+> From v2.4.439 onward each build bumps the version and is recorded here.
+
+## v2.4.451 — 2026-12-05
+
+- Archive box: shortcode label changed to **Old table-plan shortcode:**.
+
+## v2.4.450 — 2026-12-05
+
+- Moved the shortcode line to directly below “Frozen copies of the files above, saved in the archive folder. They are not updated by future refreshes.” inside each year's Archive section.
+
+## v2.4.449 — 2026-12-05
+
+- Tried the Frozen table-plan shortcode line (label + shortcode) just above the Archive box.
+
+## v2.4.448 — 2026-12-05
+
+- In the Table Plan for Name Cards row, added a blank line before the label and made **Frozen table-plan shortcode:** bold.
+
+## v2.4.447 — 2026-12-05
+
+- Moved the Frozen table-plan shortcode line into the Table Plan for Name Cards (CSV) row, below `YYYY-awards-catering-tableplan-combined.csv`. Removed the separate bottom-of-box lines.
+
+## v2.4.446 — 2026-12-05
+
+- Put Frozen table-plan shortcode lines at the bottom inside the Archive box (one per archived year).
+
+## v2.4.445 — 2026-12-05
+
+- Moved the Generate New Archive button/text inside the Archive box at the bottom, below the frozen shortcode line(s).
+
+## v2.4.444 — 2026-12-05
+
+- Moved the Generate New Archive button/text to just above the Archive box.
+
+## v2.4.443 — 2026-12-05
+
+- Button text simplified to **Generate New Archive**.
+
+## v2.4.442 — 2026-12-05
+
+- Button and explanatory text laid out side by side.
+
+## v2.4.441 — 2026-12-05
+
+- Explanatory text set to: “Press the button to generate a new Archive record for each year when you are ready to save the existing entry.”
+
+## v2.4.440 — 2026-12-05
+
+- Explanatory text reworded to lead with “Archive for each year: …”.
+
+## v2.4.439 — 2026-12-05
+
+- Capitalised **Archive** on the generate button.
+- Started bumping the plugin version on every build (2.4.438 → 2.4.439).
+
+## Baseline present in seeded source (v2.4.438 and earlier behaviours)
+
+- Catering, drinks, sponsorship, tickets and supplier-choice reports with REST refresh/download endpoints and Windows refresh scripts.
+- Removed Tables 23 and 24 from catering table-plan generation (HTML report, CSV and XLSX). Coniston Hotel remains correctly on Table 21; its Table 24 duplicate was wrong.
+- Combined table-plan CSV labelled **Table Plan for Name Cards (CSV)**; its single-column “name + 40 spaces + company” layout is intentional for name cards.
+- `[cff-table-plan]` centres a lone last card in the middle column (Table 22 physically under Table 20 on desktop).
+- HTML report table-plan view: fixed table layout (40% Guest / 60% Company) so the Company column aligns across entries.
+- Catering Report dashboard **Archive** section:
+  - **Archive** heading styled like the other dashboard section headings.
+  - `{YYYY} Archive Information` sub-heading inside the box.
+  - Per-year **Generate New Archive** flow: creates the next year (2027, 2028, …), refreshes the report, then freezes that year's files in the site `archive/` folder with a `YYYY-` prefix. Existing snapshots are never overwritten.
+  - `[cff-table-plan archive="YYYY"]` renders the frozen table-plan entries for that year, independent of later live refreshes.
+- “Headingley Stadium” removed from Archive descriptions (venue-neutral `{YYYY} Archive Information`).
