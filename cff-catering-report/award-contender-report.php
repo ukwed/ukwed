@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.38' );
+	define( 'CFFAC_VERSION', '1.3.39' );
 }
 
 /* -------------------------------------------------------------------------
@@ -429,6 +429,7 @@ function cffac_html( array $entries ): string {
 	$add( '  <button type="button" id="tab-all" aria-pressed="true" aria-controls="view-all">All contenders</button>' );
 	$add( '  <button type="button" id="tab-cat" aria-pressed="false" aria-controls="view-cat">By category</button>' );
 	$add( '  <button type="button" id="tab-votes" aria-pressed="false" aria-controls="view-votes">Most Votes</button>' );
+	$add( '  <button type="button" id="tab-az" aria-pressed="false" aria-controls="view-az">Alphabetical</button>' );
 	$add( '</div>' );
 
 	$add( '<div class="view" id="view-all">' );
@@ -498,11 +499,43 @@ function cffac_html( array $entries ): string {
 	$add( '  </table>' );
 	$add( '</div>' );
 
+	// Alphabetical view: all contenders sorted A-Z by business name.
+	$by_name = $entries;
+	usort( $by_name, static function ( $a, $b ) {
+		$cmp = strcasecmp( cffac_company_name( $a ), cffac_company_name( $b ) );
+		if ( 0 !== $cmp ) {
+			return $cmp;
+		}
+		$cmp = strcasecmp( cffac_category( $a ), cffac_category( $b ) );
+		if ( 0 !== $cmp ) {
+			return $cmp;
+		}
+		$cmp = strcasecmp( cffac_first_name( $a ), cffac_first_name( $b ) );
+		if ( 0 !== $cmp ) {
+			return $cmp;
+		}
+		return strcasecmp( cffac_last_name( $a ), cffac_last_name( $b ) );
+	} );
+	$add( '<div class="view" id="view-az" hidden>' );
+	$add( '  <table>' );
+	$add( '    <thead><tr><th>Category</th><th>Business Name</th><th>Vote Count</th><th>Final Score</th><th>First Name</th><th>Last Name</th><th>Email</th></tr></thead>' );
+	$add( '    <tbody>' );
+	foreach ( $by_name as $entry ) {
+		$vc = (int) cffac_vote_count( $entry );
+		$fs = (float) cffac_survey_total_score( $entry );
+		$rowStyle = ( in_array( $vc, array( 0, 1 ), true ) || in_array( $fs, array( 0.0, 1.0 ), true ) ) ? ' style="background:#fecaca;"' : '';
+		$add( '      <tr' . $rowStyle . '><td>' . $e( cffac_category( $entry ) ) . '</td><td>' . $e( cffac_company_name( $entry ) ) . '</td><td>' . $e( cffac_vote_count( $entry ) ) . '</td><td>' . $e( cffac_survey_total_score( $entry ) ) . '</td><td>' . $e( cffac_first_name( $entry ) ) . '</td><td>' . $e( cffac_last_name( $entry ) ) . '</td><td>' . $e( cffac_email( $entry ) ) . '</td></tr>' );
+	}
+	$add( '    </tbody>' );
+	$add( '  </table>' );
+	$add( '</div>' );
+
 	$add( '<script>' );
-	$add( '  function showView(id){document.getElementById("view-all").hidden=id!=="all";document.getElementById("view-cat").hidden=id!=="cat";document.getElementById("view-votes").hidden=id!=="votes";document.getElementById("tab-all").setAttribute("aria-pressed",id==="all");document.getElementById("tab-cat").setAttribute("aria-pressed",id==="cat");document.getElementById("tab-votes").setAttribute("aria-pressed",id==="votes");}' );
+	$add( '  function showView(id){document.getElementById("view-all").hidden=id!=="all";document.getElementById("view-cat").hidden=id!=="cat";document.getElementById("view-votes").hidden=id!=="votes";document.getElementById("view-az").hidden=id!=="az";document.getElementById("tab-all").setAttribute("aria-pressed",id==="all");document.getElementById("tab-cat").setAttribute("aria-pressed",id==="cat");document.getElementById("tab-votes").setAttribute("aria-pressed",id==="votes");document.getElementById("tab-az").setAttribute("aria-pressed",id==="az");}' );
 	$add( '  document.getElementById("tab-all").addEventListener("click",function(){showView("all");});' );
 	$add( '  document.getElementById("tab-cat").addEventListener("click",function(){showView("cat");});' );
 	$add( '  document.getElementById("tab-votes").addEventListener("click",function(){showView("votes");});' );
+	$add( '  document.getElementById("tab-az").addEventListener("click",function(){showView("az");});' );
 	$add( '</script>' );
 	$add( '</body></html>' );
 	return implode( "\n", $out );

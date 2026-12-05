@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.461 — 2026-12-05
+
+- Award Contenders HTML report gains an **Alphabetical** tab: all contenders in one list sorted A–Z by business name (category/name tie-breaks), with the same columns and red 0/1-vote highlighting as the All view. Award Contenders module bumped to 1.3.39.
+
 ## v2.4.460 — 2026-12-05
 
 - Award Nominees image field moved from Form 4 field 18 to field 19 (`cffac_image_field_id()` now 19): display lookup, upload-path field check, and the admin converter/info section all target field 19. Entries that only have the former field 18 value still fall back to it for display. Award Contenders module bumped to 1.3.38.
