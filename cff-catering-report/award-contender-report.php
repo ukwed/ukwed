@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.31' );
+	define( 'CFFAC_VERSION', '1.3.32' );
 }
 
 /* -------------------------------------------------------------------------
@@ -951,6 +951,36 @@ function cffac_nominee_logos(): array {
 
 	return $logos;
 }
+
+/*
+ * Send Form 4 field 18 (logo) uploads to gravity_forms/4-logosforawards/
+ * instead of the default gravity_forms/4-<hash>/ folder.
+ */
+add_filter(
+	'gform_upload_path_' . cffac_form_id(),
+	static function ( $path_info, $form_id ) {
+		$field_hint = 0;
+		foreach ( array( 'gform_field_id', 'field_id', 'input_id' ) as $key ) {
+			if ( isset( $_REQUEST[ $key ] ) ) {
+				$field_hint = (int) $_REQUEST[ $key ];
+				break;
+			}
+		}
+		if ( $field_hint && 18 !== $field_hint ) {
+			return $path_info;
+		}
+
+		$uploads = wp_upload_dir();
+		if ( ! empty( $uploads['basedir'] ) && ! empty( $uploads['baseurl'] ) ) {
+			$path_info['path'] = trailingslashit( $uploads['basedir'] ) . 'gravity_forms/4-logosforawards/';
+			$path_info['url']  = trailingslashit( $uploads['baseurl'] ) . 'gravity_forms/4-logosforawards/';
+		}
+
+		return $path_info;
+	},
+	10,
+	2
+);
 
 add_action(
 	'wp_footer',

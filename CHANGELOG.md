@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.454 — 2026-12-05
+
+- Form 4 field 18 uploads now save to `gravity_forms/4-logosforawards/` instead of the default `gravity_forms/4-<hash>/` folder (via `gform_upload_path_{form_id}`), so logo uploads land in the requested folder. Existing files/URLs are unchanged. Award Contenders module bumped to 1.3.32.
+
 ## v2.4.453 — 2026-12-05
 
 - Award Nominees field 18 fix: Gravity Forms file-upload values append metadata after `|:|` separators (e.g. `image.jpg|:|…`). Strip everything from the first `|:|` onward so the actual uploaded image URL is used. Award Contenders module bumped to 1.3.31.
