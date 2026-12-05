@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.30' );
+	define( 'CFFAC_VERSION', '1.3.31' );
 }
 
 /* -------------------------------------------------------------------------
@@ -900,6 +900,17 @@ function cffac_entry_image_url( array $entry ): string {
 	$value = trim( (string) $value );
 	if ( '' === $value ) {
 		return '';
+	}
+
+	/* Gravity Forms file-upload values append file metadata after |:| separators. */
+	if ( false !== strpos( $value, '|:|' ) ) {
+		foreach ( explode( '|:|', $value ) as $part ) {
+			$part = trim( $part );
+			if ( '' !== $part ) {
+				$value = $part;
+				break;
+			}
+		}
 	}
 
 	$decoded = json_decode( $value, true );
