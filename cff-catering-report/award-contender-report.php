@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.37' );
+	define( 'CFFAC_VERSION', '1.3.38' );
 }
 
 /* -------------------------------------------------------------------------
@@ -35,6 +35,9 @@ if ( ! defined( 'CFFAC_VERSION' ) ) {
 function cffac_form_id(): int {
 	$id = (int) get_option( CFFAC_OPT_FORM, 4 );
 	return $id > 0 ? $id : 4;
+}
+function cffac_image_field_id(): int {
+	return 19;
 }
 function cffac_exclude_raw(): string {
 	$raw = get_option( CFFAC_OPT_EXCLUDE, '' );
@@ -735,7 +738,7 @@ add_action(
 /* -------------------------------------------------------------------------
  * Admin
  * ---------------------------------------------------------------------- */
-function cffac_field18_info(): array {
+function cffac_image_field_info(): array {
 	if ( ! class_exists( 'GFAPI' ) ) {
 		return array();
 	}
@@ -744,7 +747,7 @@ function cffac_field18_info(): array {
 		return array();
 	}
 	foreach ( $form['fields'] as $field ) {
-		if ( 18 === (int) ( $field['id'] ?? 0 ) ) {
+		if ( cffac_image_field_id() === (int) ( $field['id'] ?? 0 ) ) {
 			return array(
 				'type'          => (string) ( $field['type'] ?? '' ),
 				'label'         => (string) ( $field['label'] ?? '' ),
@@ -813,14 +816,14 @@ function cffac_render_page(): void {
 			</tbody>
 		</table>
 
-		<?php $field18 = cffac_field18_info(); ?>
+		<?php $image_field = cffac_image_field_info(); ?>
 		<h2>Form 4 Image Field</h2>
-		<p>Field 18 currently: <strong><?php echo esc_html( $field18['type'] ?? 'not found' ); ?></strong><?php if ( ! empty( $field18['label'] ) ) : ?> (<?php echo esc_html( $field18['label'] ); ?>)<?php endif; ?><?php if ( ! empty( $field18['inputType'] ) ) : ?> — input type: <?php echo esc_html( $field18['inputType'] ); ?><?php endif; ?><?php if ( ! empty( $field18['storageType'] ) ) : ?>, storage: <?php echo esc_html( $field18['storageType'] ); ?><?php endif; ?><?php if ( isset( $field18['multipleFiles'] ) ) : ?>, multiple files: <?php echo $field18['multipleFiles'] ? 'on' : 'off'; ?><?php if ( ! empty( $field18['maxFiles'] ) ) : ?> (max <?php echo esc_html( $field18['maxFiles'] ); ?>)<?php endif; ?><?php endif; ?></p>
+		<p>Field 19 currently: <strong><?php echo esc_html( $image_field['type'] ?? 'not found' ); ?></strong><?php if ( ! empty( $image_field['label'] ) ) : ?> (<?php echo esc_html( $image_field['label'] ); ?>)<?php endif; ?><?php if ( ! empty( $image_field['inputType'] ) ) : ?> — input type: <?php echo esc_html( $image_field['inputType'] ); ?><?php endif; ?><?php if ( ! empty( $image_field['storageType'] ) ) : ?>, storage: <?php echo esc_html( $image_field['storageType'] ); ?><?php endif; ?><?php if ( isset( $image_field['multipleFiles'] ) ) : ?>, multiple files: <?php echo $image_field['multipleFiles'] ? 'on' : 'off'; ?><?php if ( ! empty( $image_field['maxFiles'] ) ) : ?> (max <?php echo esc_html( $image_field['maxFiles'] ); ?>)<?php endif; ?><?php endif; ?></p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-			<input type="hidden" name="action" value="cffac_convert_field18">
-			<?php wp_nonce_field( 'cffac_convert_field18' ); ?>
-			<p class="description">Convert field 18 from a Post Image field to a File Upload field (allowing up to 10 files). The field ID and existing entry values are kept; a backup of the form settings is saved first.</p>
-			<button type="submit" class="button">Convert field 18 to File Upload</button>
+			<input type="hidden" name="action" value="cffac_convert_image_field">
+			<?php wp_nonce_field( 'cffac_convert_image_field' ); ?>
+			<p class="description">Convert field 19 from a Post Image field to a File Upload field (allowing up to 10 files). The field ID and existing entry values are kept; a backup of the form settings is saved first.</p>
+			<button type="submit" class="button">Convert field 19 to File Upload</button>
 		</form>
 	</div>
 	<?php
@@ -867,12 +870,12 @@ add_action(
 );
 
 add_action(
-	'admin_post_cffac_convert_field18',
+	'admin_post_cffac_convert_image_field',
 	static function () {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'You do not have permission to do that.' );
 		}
-		check_admin_referer( 'cffac_convert_field18' );
+		check_admin_referer( 'cffac_convert_image_field' );
 
 		if ( ! class_exists( 'GFAPI' ) ) {
 			wp_die( 'Gravity Forms is not active (GFAPI missing).' );
@@ -886,12 +889,12 @@ add_action(
 
 		$backup_dir = cffac_base_dir();
 		wp_mkdir_p( $backup_dir );
-		$backup_path = $backup_dir . '/form-' . (int) $form_id . '-before-field18-convert-' . gmdate( 'Ymd-His' ) . '.json';
+		$backup_path = $backup_dir . '/form-' . (int) $form_id . '-before-image-field-convert-' . gmdate( 'Ymd-His' ) . '.json';
 		@file_put_contents( $backup_path, wp_json_encode( $form ) );
 
 		$found = false;
 		foreach ( $form['fields'] as &$field ) {
-			if ( 18 === (int) ( $field['id'] ?? 0 ) ) {
+			if ( cffac_image_field_id() === (int) ( $field['id'] ?? 0 ) ) {
 				$found = true;
 				$field['type'] = 'fileupload';
 				if ( empty( $field['fileTypes'] ) ) {
@@ -910,17 +913,17 @@ add_action(
 		unset( $field );
 
 		if ( ! $found ) {
-			wp_die( 'Field 18 was not found on Form ' . (int) $form_id . '. Backup saved to: ' . esc_html( $backup_path ) );
+			wp_die( 'Field 19 was not found on Form ' . (int) $form_id . '. Backup saved to: ' . esc_html( $backup_path ) );
 		}
 
 		try {
 			$result = GFAPI::update_form( $form );
 		} catch ( \Throwable $e ) {
-			wp_die( 'Could not convert field 18: ' . esc_html( $e->getMessage() ) . '. Backup saved to: ' . esc_html( $backup_path ) );
+			wp_die( 'Could not convert field 19: ' . esc_html( $e->getMessage() ) . '. Backup saved to: ' . esc_html( $backup_path ) );
 		}
 		if ( is_wp_error( $result ) || false === $result ) {
 			$detail = is_wp_error( $result ) ? $result->get_error_message() : 'update_form returned false';
-			wp_die( 'Could not convert field 18: ' . esc_html( $detail ) . '. Backup saved to: ' . esc_html( $backup_path ) );
+			wp_die( 'Could not convert field 19: ' . esc_html( $detail ) . '. Backup saved to: ' . esc_html( $backup_path ) );
 		}
 
 		try {
@@ -976,16 +979,18 @@ add_filter(
 );
 
 /* -------------------------------------------------------------------------
- * Award Nominees page: Form 4 field 18 images
+ * Award Nominees page: Form 4 field 19 images
  *
  * The nominees grid is rendered from Form 4 entries, but the uploaded image
- * in field 18 is not part of that grid's output. Feed those URLs to the page
+ * in field 19 is not part of that grid's output. Feed those URLs to the page
  * (queried live on each load, so a newly submitted entry is included as soon
  * as it exists) and let a small script swap each nominee's logo to its
- * field 18 image when one is present.
+ * field 19 image when one is present. Older entries that only have the
+ * former field 18 image fall back to that value.
  * ---------------------------------------------------------------------- */
 function cffac_entry_image_url( array $entry ): string {
-	$value = $entry['18'] ?? '';
+	$image_field_id = cffac_image_field_id();
+	$value          = ! empty( $entry[ $image_field_id ] ) ? $entry[ $image_field_id ] : ( $entry['18'] ?? '' );
 	if ( is_array( $value ) ) {
 		$first = '';
 		foreach ( $value as $item ) {
@@ -1087,7 +1092,7 @@ function cffac_nominee_logos(): array {
 }
 
 /*
- * Send Form 4 field 18 (logo) uploads to gravity_forms/logosforawards/
+ * Send Form 4 field 19 (logo) uploads to gravity_forms/logosforawards/
  * instead of the default gravity_forms/4-<hash>/ folder.
  */
 add_filter(
@@ -1100,7 +1105,7 @@ add_filter(
 				break;
 			}
 		}
-		if ( $field_hint && 18 !== $field_hint ) {
+		if ( $field_hint && cffac_image_field_id() !== $field_hint ) {
 			return $path_info;
 		}
 

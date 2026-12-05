@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.460 — 2026-12-05
+
+- Award Nominees image field moved from Form 4 field 18 to field 19 (`cffac_image_field_id()` now 19): display lookup, upload-path field check, and the admin converter/info section all target field 19. Entries that only have the former field 18 value still fall back to it for display. Award Contenders module bumped to 1.3.38.
+
 ## v2.4.459 — 2026-12-05
 
 - Fix single-file uploads being miscounted (“Number of files (5) exceeds limit (1)” for one attached file). The type-flipped Post Image field retained `input-type-post_image`/legacy storage, so Gravity Forms double/multi-counted existing + new + value files. Converter now also sets `inputType = fileupload` and `storageType = json` (as native/multi-file fields use), and the admin section displays the field's input/storage/multiple/max settings for verification. Award Contenders module bumped to 1.3.37.
