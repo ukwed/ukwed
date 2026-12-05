@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.45' );
+	define( 'CFFAC_VERSION', '1.3.46' );
 }
 
 /* -------------------------------------------------------------------------
@@ -467,7 +467,7 @@ function cffac_html( array $entries ): string {
 	$add( '  <button type="button" id="tab-cat" aria-pressed="false" aria-controls="view-cat">By category</button>' );
 	$add( '  <button type="button" id="tab-votes" aria-pressed="false" aria-controls="view-votes">Most Votes</button>' );
 	$add( '  <button type="button" id="tab-az" aria-pressed="false" aria-controls="view-az">Alphabetical</button>' );
-	$add( '  <button type="button" id="tab-red" aria-pressed="false" aria-controls="view-red">2026 Award Winners (Listed in Order)</button>' );
+	$add( '  <button type="button" id="tab-red" aria-pressed="false" aria-controls="view-red">2026 Award Winners</button>' );
 	$add( '</div>' );
 
 	$add( '<div class="view" id="view-all">' );
@@ -579,10 +579,10 @@ function cffac_html( array $entries ): string {
 
 	$add( '<div class="view" id="view-red" hidden>' );
 	$add( '  <table>' );
-	$add( '    <thead><tr><th>Category</th><th>Company</th></tr></thead>' );
+	$add( '    <thead><tr><th>Award Order</th><th>Category</th><th>Company</th></tr></thead>' );
 	$add( '    <tbody>' );
-	foreach ( cffac_red_list() as $red ) {
-		$add( '      <tr style="background:#991B1B;color:#fff;font-weight:700;"><td>' . $e( strtoupper( $red[0] ) ) . '</td><td>' . $e( $red[1] ) . '</td></tr>' );
+	foreach ( cffac_red_list() as $order => $red ) {
+		$add( '      <tr style="background:#991B1B;color:#fff;font-weight:700;"><td>' . (int) ( $order + 1 ) . '</td><td>' . $e( strtoupper( $red[0] ) ) . '</td><td>' . $e( $red[1] ) . '</td></tr>' );
 	}
 	$add( '    </tbody>' );
 	$add( '  </table>' );
@@ -733,17 +733,22 @@ function cffac_generate() {
 			array( 'name' => 'Awards A-Z', 'columns' => $cols, 'rows' => $azCells, 'filter' => true ),
 			array( 'name' => 'Winners', 'columns' => $winnerCols, 'rows' => $winnerCells, 'filter' => true ),
 			array(
-				'name'    => '2026 AWARD WINNERS',
+				'name'    => '2026 Award Winners',
 				'columns' => array(
+					array( 'header' => 'Award Order', 'width' => 14 ),
 					array( 'header' => 'Category', 'width' => 42 ),
 					array( 'header' => 'Company', 'width' => 42 ),
 				),
 				'rows'    => array_map(
 					static function ( $red ) {
-						return array(
+						static $order = 1;
+						$cells = array(
+							cffcr_cell( $order, true, 0 ),
 							cffcr_cell( strtoupper( $red[0] ), false, 0 ),
 							cffcr_cell( $red[1], false, 0 ),
 						);
+						$order++;
+						return $cells;
 					},
 					cffac_red_list()
 				),
