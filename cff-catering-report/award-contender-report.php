@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.47' );
+	define( 'CFFAC_VERSION', '1.3.48' );
 }
 
 /* -------------------------------------------------------------------------
@@ -290,10 +290,114 @@ function cffac_files(): array {
 		'report' => array( 'path' => $dir . '/awards-contender-report.html', 'label' => 'Award Contender report (HTML)', 'mime' => 'text/html; charset=utf-8', 'ext' => 'html' ),
 	);
 }
-function cffac_stream( string $key, bool $inline = false ): void {
+function cffac_archive_year( $year = '' ): string {
+	$year = preg_replace( '/[^0-9]/', '', (string) $year );
+	return ( 4 === strlen( $year ) ) ? $year : '2026';
+}
+
+function cffac_archive_dir(): string {
+	$dir = cffac_base_dir() . '/archive-award-contenders';
+	if ( ! is_dir( $dir ) ) {
+		wp_mkdir_p( $dir );
+	}
+	if ( is_dir( $dir ) && ! file_exists( $dir . '/index.php' ) ) {
+		@file_put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n" );
+	}
+	return $dir;
+}
+
+/**
+ * Frozen YYYY- copies of the contender files. Existing snapshots are never
+ * overwritten, so archived files stay fixed at first capture.
+ *
+ * @return array<string, array{path:string,label:string,mime:string,ext:string}>
+ */
+function cffac_archive_files( string $year = '2026' ): array {
+	$out  = array();
+	$year = cffac_archive_year( $year );
+	$dir  = cffac_archive_dir();
+	foreach ( cffac_files() as $key => $file ) {
+		$out[ $year . '-' . $key ] = array(
+			'path'  => $dir . '/' . $year . '-' . basename( $file['path'] ),
+			'label' => $file['label'],
+			'mime'  => $file['mime'],
+			'ext'   => $file['ext'],
+		);
+	}
+	return $out;
+}
+
+/**
+ * @return array<int,string>
+ */
+function cffac_archive_years(): array {
+	$dir   = cffac_archive_dir();
+	$years = array();
+	if ( is_dir( $dir ) ) {
+		$names = scandir( $dir );
+		if ( is_array( $names ) ) {
+			foreach ( $names as $name ) {
+				if ( preg_match( '/^(\d{4})-/', $name, $m ) ) {
+					$years[] = $m[1];
+				}
+			}
+		}
+	}
+	$years = array_values( array_unique( $years ) );
+	sort( $years, SORT_STRING );
+	return $years;
+}
+
+function cffac_next_archive_year(): string {
+	$years = cffac_archive_years();
+	if ( empty( $years ) ) {
+		return cffac_archive_year( function_exists( 'current_time' ) ? current_time( 'Y' ) : date( 'Y' ) );
+	}
+	return cffac_archive_year( (string) ( max( array_map( 'intval', $years ) ) + 1 ) );
+}
+
+/**
+ * @return array{path:string,label:string,mime:string,ext:string}|null
+ */
+function cffac_resolve_file_key( string $key ): ?array {
 	$files = cffac_files();
-	if ( ! isset( $files[ $key ] ) ) { wp_die( 'Unknown file.' ); }
-	$file = $files[ $key ];
+	if ( isset( $files[ $key ] ) ) {
+		return $files[ $key ];
+	}
+	if ( preg_match( '/^(\d{4})-(.+)$/', $key, $m ) ) {
+		$base_key = $m[2];
+		if ( isset( $files[ $base_key ] ) ) {
+			$year = cffac_archive_year( $m[1] );
+			return array(
+				'path'  => cffac_archive_dir() . '/' . $year . '-' . basename( $files[ $base_key ]['path'] ),
+				'label' => $files[ $base_key ]['label'],
+				'mime'  => $files[ $base_key ]['mime'],
+				'ext'   => $files[ $base_key ]['ext'],
+			);
+		}
+	}
+	return null;
+}
+
+function cffac_create_archive_snapshot( string $year = '2026' ): int {
+	$created = 0;
+	$year    = cffac_archive_year( $year );
+	$dir     = cffac_archive_dir();
+	foreach ( cffac_files() as $file ) {
+		$target = $dir . '/' . $year . '-' . basename( $file['path'] );
+		if ( file_exists( $target ) ) {
+			continue;
+		}
+		if ( is_readable( $file['path'] ) && @copy( $file['path'], $target ) ) {
+			$created++;
+		}
+	}
+	return $created;
+}
+
+function cffac_stream( string $key, bool $inline = false ): void {
+	$file = cffac_resolve_file_key( $key );
+	if ( null === $file ) { wp_die( 'Unknown file.' ); }
 	if ( ! is_readable( $file['path'] ) ) { wp_die( 'File not generated yet.' ); }
 	$size = filesize( $file['path'] );
 	$download = isset( $_GET['download'] );
@@ -613,7 +717,7 @@ function cffac_context( array $entries ): array {
 /* -------------------------------------------------------------------------
 * Generation
  * ---------------------------------------------------------------------- */
-function cffac_generate() {
+function cffac_generate( string $archive_year = '2026' ) {
 	$form_id = cffac_form_id();
 	$entries = cffac_fetch_entries( $form_id );
 	if ( is_wp_error( $entries ) ) {
@@ -763,6 +867,7 @@ function cffac_generate() {
 	} catch ( Exception $e ) {
 		return new WP_Error( 'cffac_html_failed', $e->getMessage() );
 	}
+	cffac_create_archive_snapshot( cffac_archive_year( $archive_year ) );
 	$summary = array(
 		'form_id'  => $form_id,
 		'entries'  => count( $entries ),
@@ -833,17 +938,17 @@ add_action(
 		);
 		register_rest_route(
 			'cffac/v1',
-			'/file/(?P<key>[a-z-]+)',
+			'/file/(?P<key>[a-z0-9-]+)',
 			array(
 				'methods'             => 'GET',
 				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
 				'callback'            => static function ( WP_REST_Request $request ) {
-					$key   = $request->get_param( 'key' );
-					$files = cffac_files();
-					if ( ! isset( $files[ $key ] ) || ! is_readable( $files[ $key ]['path'] ) ) {
+					$key  = $request->get_param( 'key' );
+					$file = cffac_resolve_file_key( (string) $key );
+					if ( null === $file || ! is_readable( $file['path'] ) ) {
 						return new WP_Error( 'cffac_missing', 'File not generated yet.', array( 'status' => 404 ) );
 					}
-					cffcr_send_file( $files[ $key ], false );
+					cffcr_send_file( $file, false );
 				},
 			)
 		);
@@ -857,11 +962,21 @@ function cffac_render_page(): void {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		wp_die( 'You do not have permission to view this page.' );
 	}
-	$last  = get_option( CFFAC_OPT_LAST, array() );
-	$files = cffac_files();
+	$last   = get_option( CFFAC_OPT_LAST, array() );
+	$files  = cffac_files();
+	$notice = get_transient( 'cffac_notice_' . get_current_user_id() );
+	if ( $notice ) {
+		delete_transient( 'cffac_notice_' . get_current_user_id() );
+	}
 	?>
 	<div class="wrap">
 		<h1>Award Contenders Report</h1>
+
+		<?php if ( is_array( $notice ) ) : ?>
+			<div class="notice notice-<?php echo esc_attr( $notice['type'] ); ?> is-dismissible">
+				<p><?php echo esc_html( $notice['message'] ); ?></p>
+			</div>
+		<?php endif; ?>
 		<h2>Refresh</h2>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="cffac_refresh">
@@ -908,6 +1023,60 @@ function cffac_render_page(): void {
 			</tbody>
 		</table>
 
+		<h2>Archive</h2>
+		<div style="background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:14px 16px;margin:14px 0 26px;">
+			<?php $archive_years = cffac_archive_years(); ?>
+			<?php $next_archive_year = cffac_next_archive_year(); ?>
+
+			<?php if ( empty( $archive_years ) ) : ?>
+				<p style="margin-bottom:12px;color:#646970;">No archived reports yet. Use the button below to create the <?php echo esc_html( $next_archive_year ); ?> archive.</p>
+			<?php else : ?>
+				<?php $archive_first = true; ?>
+				<?php foreach ( $archive_years as $archive_year ) : ?>
+					<?php $archive_files = cffac_archive_files( $archive_year ); ?>
+					<h3 style="margin:<?php echo $archive_first ? '0' : '18px'; ?> 0 6px;font-size:13px;"><?php echo esc_html( $archive_year ); ?> Archive Information</h3>
+					<?php $archive_first = false; ?>
+					<p style="color:#646970;">Frozen copies of the files above, saved in the archive folder. They are not updated by future refreshes.</p>
+					<table class="widefat striped">
+						<tbody>
+						<?php foreach ( $archive_files as $archive_key => $archive_file ) : ?>
+							<?php
+							$archive_exists = is_readable( $archive_file['path'] );
+							$archive_when   = $archive_exists ? wp_date( 'j M Y, H:i', filemtime( $archive_file['path'] ) ) : '';
+							$archive_size   = $archive_exists ? size_format( filesize( $archive_file['path'] ) ) : '';
+							?>
+							<tr>
+								<td>
+									<strong><?php echo esc_html( $archive_file['label'] ); ?></strong><br>
+									<code><?php echo esc_html( basename( $archive_file['path'] ) ); ?></code>
+								</td>
+								<td><?php echo $archive_exists ? esc_html( $archive_when ) : '<span style="color:#646970;">not archived yet</span>'; ?></td>
+								<td><?php echo esc_html( $archive_size ); ?></td>
+								<td>
+									<?php if ( $archive_exists ) : ?>
+										<a class="button button-small" href="<?php echo esc_url( add_query_arg( array( 'action' => 'cffac_download', 'file' => $archive_key, '_wpnonce' => wp_create_nonce( 'cffac_download' ) ), admin_url( 'admin-post.php' ) ) ); ?>">Download</a>
+										<?php if ( 'html' === $archive_file['ext'] ) : ?>
+											<a class="button button-small" href="<?php echo esc_url( add_query_arg( array( 'action' => 'cffac_download', 'file' => $archive_key, 'inline' => '1', '_wpnonce' => wp_create_nonce( 'cffac_download' ) ), admin_url( 'admin-post.php' ) ) ); ?>" target="_blank" rel="noopener">Open in new tab</a>
+										<?php endif; ?>
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				<?php endforeach; ?>
+			<?php endif; ?>
+
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="cffac_archive_create">
+				<?php wp_nonce_field( 'cffac_archive_create' ); ?>
+				<input type="hidden" name="cffac_archive_year" value="<?php echo esc_attr( $next_archive_year ); ?>">
+				<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:14px 0 0;">
+					<button type="submit" class="button button-primary" style="flex:0 0 auto;">Generate New Archive</button>
+					<p style="margin:0;flex:1 1 260px;color:#646970;">Press the button to generate a new Archive record for each year when you are ready to save the existing entry.</p>
+				</div>
+			</form>
+		</div>
 	</div>
 	<?php
 }
@@ -944,11 +1113,54 @@ add_action(
 		check_admin_referer( 'cffac_download' );
 		$key    = sanitize_key( wp_unslash( $_GET['file'] ?? '' ) );
 		$inline = isset( $_GET['inline'] ) && '1' === $_GET['inline'];
-		$files = cffac_files();
-		if ( ! isset( $files[ $key ] ) || ! is_readable( $files[ $key ]['path'] ) ) {
+		$file = cffac_resolve_file_key( $key );
+		if ( null === $file || ! is_readable( $file['path'] ) ) {
 			wp_die( 'File not generated yet.' );
 		}
-		cffcr_send_file( $files[ $key ], $inline );
+		cffcr_send_file( $file, $inline );
+	}
+);
+
+add_action(
+	'admin_post_cffac_archive_create',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'You do not have permission to do that.' );
+		}
+		check_admin_referer( 'cffac_archive_create' );
+
+		$year          = isset( $_POST['cffac_archive_year'] ) ? sanitize_text_field( wp_unslash( $_POST['cffac_archive_year'] ) ) : '';
+		$year          = cffac_archive_year( $year );
+		$exists_before = in_array( $year, cffac_archive_years(), true );
+		$result        = cffac_generate( $year );
+		$exists_after  = in_array( $year, cffac_archive_years(), true );
+
+		if ( is_wp_error( $result ) ) {
+			$notice = array(
+				'type'    => 'error',
+				'message' => $year . ' archive not created: ' . $result->get_error_message(),
+			);
+		} elseif ( $exists_after && ! $exists_before ) {
+			$notice = array(
+				'type'    => 'success',
+				'message' => $year . ' archive created. Those files will not be updated by future refreshes.',
+			);
+		} elseif ( $exists_after ) {
+			$notice = array(
+				'type'    => 'success',
+				'message' => $year . ' archive already exists and was left unchanged.',
+			);
+		} else {
+			$notice = array(
+				'type'    => 'error',
+				'message' => $year . ' archive was not created. Press Refresh now first, then try again.',
+			);
+		}
+
+		set_transient( 'cffac_notice_' . get_current_user_id(), $notice, 120 );
+
+		wp_safe_redirect( admin_url( 'admin.php?page=' . CFFAC_SLUG ) );
+		exit;
 	}
 );
 

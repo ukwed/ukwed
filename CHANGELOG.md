@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.470 — 2026-12-05
+
+- Award Contenders files now archive like Catering: on generation, frozen `YYYY-` copies are saved to `archive-award-contenders/` and never overwritten. The Award Contenders admin page gains an Archive box (per-year “{YYYY} Archive Information” sections with downloads) and a **Generate New Archive** button that refreshes then freezes the next year (2027, 2028, …). Downloads/REST resolve archived year keys. Award Contenders module bumped to 1.3.48.
+
 ## v2.4.469 — 2026-12-05
 
 - Renamed the winners tab/sheet heading from “2026 Award Winners” to **Adjusted 2026 Winners** (HTML tab and XLSX sheet). Award Contenders module bumped to 1.3.47.
