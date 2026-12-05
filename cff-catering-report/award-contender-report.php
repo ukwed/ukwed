@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.44' );
+	define( 'CFFAC_VERSION', '1.3.45' );
 }
 
 /* -------------------------------------------------------------------------
@@ -467,7 +467,7 @@ function cffac_html( array $entries ): string {
 	$add( '  <button type="button" id="tab-cat" aria-pressed="false" aria-controls="view-cat">By category</button>' );
 	$add( '  <button type="button" id="tab-votes" aria-pressed="false" aria-controls="view-votes">Most Votes</button>' );
 	$add( '  <button type="button" id="tab-az" aria-pressed="false" aria-controls="view-az">Alphabetical</button>' );
-	$add( '  <button type="button" id="tab-red" aria-pressed="false" aria-controls="view-red">2026 AWARD WINNERS</button>' );
+	$add( '  <button type="button" id="tab-red" aria-pressed="false" aria-controls="view-red">2026 Award Winners (Listed in Order)</button>' );
 	$add( '</div>' );
 
 	$add( '<div class="view" id="view-all">' );

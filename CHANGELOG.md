@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.467 — 2026-12-05
+
+- HTML tab renamed to **2026 Award Winners (Listed in Order)**. The XLSX sheet keeps the shorter “2026 AWARD WINNERS” name because Excel sheet names are limited to 31 characters. Award Contenders module bumped to 1.3.45.
+
 ## v2.4.466 — 2026-12-05
 
 - Renamed the red-winners tab/sheet to **2026 AWARD WINNERS**. First-column Category values are now shown in ALL CAPS. Top two category labels set exactly to “BEST SUPPLIER CHOICE AWARD (WEDDING CAKES)” and “BEST SUPPORTED WEDDING BUSINESS (BRIDALWEAR)”. Award Contenders module bumped to 1.3.44.
