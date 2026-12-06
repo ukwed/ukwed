@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.63' );
+	define( 'CFFAC_VERSION', '1.3.64' );
 }
 
 /* -------------------------------------------------------------------------
@@ -185,32 +185,39 @@ function cffac_email( array $entry ): string {
 	return (string) $v;
 }
 
-function cffac_ks_entry_id(): string {
-	static $ks_id = null;
-	if ( null !== $ks_id ) {
-		return $ks_id;
-	}
-	$ks_id = '';
-	if ( class_exists( 'GFAPI' ) ) {
-		$entries = @GFAPI::get_entries( cffac_form_id(), array( 'status' => 'active' ), null, array( 'offset' => 0, 'page_size' => 500 ) );
-		if ( is_array( $entries ) ) {
-			foreach ( $entries as $candidate ) {
-				if ( is_array( $candidate ) && 'ks photobooths ltd' === strtolower( cffac_company_name( $candidate ) ) ) {
-					$ks_id = trim( (string) ( $candidate['id'] ?? '' ) );
-					break;
+function cffac_entry_id_by_company( string $target ): string {
+	static $map = null;
+	if ( null === $map ) {
+		$map = array();
+		if ( class_exists( 'GFAPI' ) ) {
+			$entries = @GFAPI::get_entries( cffac_form_id(), array( 'status' => 'active' ), null, array( 'offset' => 0, 'page_size' => 500 ) );
+			if ( is_array( $entries ) ) {
+				foreach ( $entries as $candidate ) {
+					if ( ! is_array( $candidate ) ) {
+						continue;
+					}
+					$key = rtrim( strtolower( trim( cffac_company_name( $candidate ) ) ), '.' );
+					if ( '' !== $key && ! isset( $map[ $key ] ) ) {
+						$map[ $key ] = trim( (string) ( $candidate['id'] ?? '' ) );
+					}
 				}
 			}
 		}
 	}
-	return $ks_id;
+	$target_key = rtrim( strtolower( trim( $target ) ), '.' );
+	return $map[ $target_key ] ?? '';
 }
 
 function cffac_norm_biz_id( $biz_id ): string {
-	$biz_id = trim( (string) $biz_id );
-	if ( '1007' === $biz_id ) {
-		$ks_id = cffac_ks_entry_id();
-		if ( '' !== $ks_id ) {
-			return $ks_id;
+	$biz_id  = trim( (string) $biz_id );
+	$aliases = array(
+		'1007' => 'ks photobooths ltd',
+		'891'  => 'the cottage quill co',
+	);
+	if ( isset( $aliases[ $biz_id ] ) ) {
+		$entry_id = cffac_entry_id_by_company( $aliases[ $biz_id ] );
+		if ( '' !== $entry_id ) {
+			return $entry_id;
 		}
 	}
 	return $biz_id;
