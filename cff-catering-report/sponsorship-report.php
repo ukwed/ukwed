@@ -494,8 +494,8 @@ function cffsp_files(): array {
 			'ext'   => 'xlsx',
 		),
 		'id-10-xlsx'  => array(
-			'path'  => $dir . '/accommodation-booking.xlsx',
-			'label' => 'Accommodation Booking (Excel)',
+			'path'  => $dir . '/accommodation-bookings.xlsx',
+			'label' => 'Accommodation Bookings (Excel)',
 			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 			'ext'   => 'xlsx',
 		),
@@ -973,7 +973,7 @@ function cffsp_generate( string $archive_year = '2026' ) {
 	$extra_forms = array(
 		1  => array( 'key' => 'id-1-xlsx', 'sheet' => 'Newsletter' ),
 		9  => array( 'key' => 'id-9-xlsx', 'sheet' => 'Suppliers Review Survey' ),
-		10 => array( 'key' => 'id-10-xlsx', 'sheet' => 'Accommodation Booking' ),
+		10 => array( 'key' => 'id-10-xlsx', 'sheet' => 'Accommodation Bookings' ),
 	);
 	foreach ( $extra_forms as $extra_form_id => $extra_form ) {
 		try {
