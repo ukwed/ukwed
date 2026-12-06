@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.50' );
+	define( 'CFFAC_VERSION', '1.3.51' );
 }
 
 /* -------------------------------------------------------------------------
@@ -291,6 +291,15 @@ function cffac_scores_columns(): array {
  * its five individual Likert scores (fields 15/17/18/20/21), totals and
  * the free-text comment (field 14), plus voter details.
  */
+function cffac_vote_stamp( array $entry ): string {
+	$dc = (string) ( $entry['date_created'] ?? '' );
+	if ( '' === $dc ) {
+		return '';
+	}
+	$ts = is_numeric( $dc ) ? (int) $dc : (int) strtotime( $dc );
+	return $ts > 0 ? wp_date( 'd M Y H:i', $ts ) : $dc;
+}
+
 function cffac_score_comment_rows( array $entries ): array {
 	$by_id = array();
 	foreach ( $entries as $entry ) {
@@ -354,7 +363,7 @@ function cffac_score_comment_rows( array $entries ): array {
 		$rows[] = array(
 			! empty( $business ) ? cffac_category( $business ) : cffcr_clean( $vote['13'] ?? '' ),
 			! empty( $business ) ? strtoupper( cffac_company_name( $business ) ) : '',
-			cffac_stamp( $vote ),
+			cffac_vote_stamp( $vote ),
 			$biz_id,
 			$scores[0],
 			$scores[1],
