@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.57' );
+	define( 'CFFAC_VERSION', '1.3.58' );
 }
 
 /* -------------------------------------------------------------------------
@@ -520,7 +520,7 @@ function cffac_score_comment_rows( array $entries ): array {
 			$scores[2],
 			$scores[3],
 			$scores[4],
-			is_numeric( $vote['gsurvey_score'] ?? '' ) ? rtrim( rtrim( number_format( (float) $vote['gsurvey_score'], 1 ), '0' ), '.' ) : ( $count > 0 ? number_format( $total, 0 ) : '' ),
+			is_numeric( $vote['gsurvey_score'] ?? '' ) ? number_format( (float) $vote['gsurvey_score'], 3 ) : ( $count > 0 ? number_format( $total, 3 ) : '' ),
 			cffcr_clean( $vote['14'] ?? '' ),
 		);
 	}
