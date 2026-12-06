@@ -465,7 +465,7 @@ function cffsp_files(): array {
 		),
 		'report'      => array(
 			'path'  => $dir . '/awards-sponsorship-report.html',
-			'label' => 'Sponsorship report (HTML)',
+			'label' => 'Additional Info Report (HTML)',
 			'mime'  => 'text/html; charset=utf-8',
 			'ext'   => 'html',
 		),
@@ -478,6 +478,24 @@ function cffsp_files(): array {
 		'recent-xlsx' => array(
 			'path'  => $dir . '/recent-sponsorship-additions.xlsx',
 			'label' => 'Recent additions (Excel)',
+			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			'ext'   => 'xlsx',
+		),
+		'id-1-xlsx'   => array(
+			'path'  => $dir . '/newsletter-id-1.xlsx',
+			'label' => 'Newsletter (ID 1) (Excel)',
+			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			'ext'   => 'xlsx',
+		),
+		'id-9-xlsx'   => array(
+			'path'  => $dir . '/id-9.xlsx',
+			'label' => 'ID 9 (Excel)',
+			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			'ext'   => 'xlsx',
+		),
+		'id-10-xlsx'  => array(
+			'path'  => $dir . '/id-10.xlsx',
+			'label' => 'ID 10 (Excel)',
 			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 			'ext'   => 'xlsx',
 		),
@@ -592,7 +610,7 @@ function cffsp_create_archive_snapshot( string $year = '2026' ): int {
 function cffsp_stream( string $key, bool $inline = false ): void {
 	$file = cffsp_resolve_file_key( $key );
 	if ( null === $file ) {
-		wp_die( 'Unknown file.', 'Sponsorship Report', array( 'response' => 404 ) );
+		wp_die( 'Unknown file.', 'Additional Info Report', array( 'response' => 404 ) );
 	}
 	cffcr_send_file( $file, $inline );
 }
@@ -624,7 +642,7 @@ function cffsp_context( array $entries ): array {
 		'amount'        => $amount,
 		'paid'          => $paid,
 		'form_id'       => $form_id,
-		'form_name'     => is_array( $form ) ? ( $form['title'] ?? 'Sponsorship Report' ) : 'Sponsorship Report',
+		'form_name'     => is_array( $form ) ? ( $form['title'] ?? 'Additional Info Report' ) : 'Additional Info Report',
 		'stamp'         => date( 'j M Y' ),
 		'excluded'      => cffsp_exclude_ids(),
 	);
@@ -744,8 +762,101 @@ function cffsp_html( array $ctx, array $changed ): string {
 
 	$body     = implode( "\r\n", $out );
 	$template = (string) file_get_contents( __DIR__ . '/report-template.html' );
-	return str_replace( array( '{{TITLE}}', '{{SECTION}}', '{{BODY}}' ), array( esc_html( 'Awards Sponsorship' ), 'Sponsorship Report', $body ), $template );
+	return str_replace( array( '{{TITLE}}', '{{SECTION}}', '{{BODY}}' ), array( esc_html( 'Awards Sponsorship' ), 'Additional Info Report', $body ), $template );
 }
+function cffsp_flatten_value( $value ): string {
+	if ( is_array( $value ) || is_object( $value ) ) {
+		$parts = array();
+		foreach ( (array) $value as $item ) {
+			$text = cffsp_flatten_value( $item );
+			if ( '' !== $text ) {
+				$parts[] = $text;
+			}
+		}
+		return implode( ', ', $parts );
+	}
+	return cffcr_clean( $value );
+}
+
+function cffsp_generic_field_value( array $entry, string $field_id ): string {
+	$matching = array();
+	foreach ( array_keys( $entry ) as $key ) {
+		$key = (string) $key;
+		if ( $key === $field_id || 0 === strpos( $key, $field_id . '.' ) ) {
+			$matching[] = $key;
+		}
+	}
+	usort( $matching, 'strnatcmp' );
+
+	$parts = array();
+	foreach ( $matching as $key ) {
+		$text = cffsp_flatten_value( $entry[ $key ] ?? '' );
+		if ( '' !== $text ) {
+			$parts[] = $text;
+		}
+	}
+	return implode( ', ', $parts );
+}
+
+/**
+ * One worksheet with every entry for a form: Entry ID, Date Created, then
+ * one column per form field (in form order, sub-inputs joined).
+ */
+function cffsp_generic_sheet( int $form_id, string $sheet_name, array $entries ): array {
+	$form   = cffsp_form( $form_id );
+	$fields = array();
+	foreach ( (array) ( $form['fields'] ?? array() ) as $field ) {
+		$id    = is_object( $field ) ? ( $field->id ?? null ) : ( $field['id'] ?? null );
+		$label = is_object( $field ) ? (string) ( $field->label ?? '' ) : (string) ( $field['label'] ?? '' );
+		$type  = is_object( $field ) ? (string) ( $field->type ?? '' ) : (string) ( $field['type'] ?? '' );
+		if ( null === $id || in_array( $type, array( 'html', 'section' ), true ) ) {
+			continue;
+		}
+		$label    = trim( $label );
+		$fields[] = array(
+			'id'    => (string) $id,
+			'label' => '' !== $label ? $label : 'Field ' . $id,
+		);
+	}
+
+	$columns = array(
+		array( 'header' => 'Entry ID', 'width' => 10 ),
+		array( 'header' => 'Date Created', 'width' => 18 ),
+	);
+	foreach ( $fields as $field ) {
+		$columns[] = array(
+			'header' => $field['label'],
+			'width'  => max( 14, min( 45, strlen( $field['label'] ) + 2 ) ),
+		);
+	}
+
+	usort(
+		$entries,
+		static function ( $a, $b ) {
+			return ( (int) ( $a['id'] ?? 0 ) ) <=> ( (int) ( $b['id'] ?? 0 ) );
+		}
+	);
+
+	$rows = array();
+	foreach ( $entries as $entry ) {
+		$cells   = array(
+			cffcr_cell( (string) ( $entry['id'] ?? '' ) ),
+			cffcr_cell( cffsp_flatten_value( $entry['date_created'] ?? '' ) ),
+		);
+		foreach ( $fields as $field ) {
+			$cells[] = cffcr_cell( cffsp_generic_field_value( $entry, $field['id'] ) );
+		}
+		$rows[] = $cells;
+	}
+
+	return array(
+		'name'    => $sheet_name,
+		'columns' => $columns,
+		'rows'    => $rows,
+		'filter'  => true,
+	);
+}
+
 /* -------------------------------------------------------------------------
  * Generate
  * ---------------------------------------------------------------------- */
@@ -859,6 +970,27 @@ function cffsp_generate( string $archive_year = '2026' ) {
 		return new WP_Error( 'cffsp_write_failed', $e->getMessage() );
 	}
 
+	$extra_forms = array(
+		1  => array( 'key' => 'id-1-xlsx', 'sheet' => 'Newsletter (ID 1)' ),
+		9  => array( 'key' => 'id-9-xlsx', 'sheet' => 'ID 9' ),
+		10 => array( 'key' => 'id-10-xlsx', 'sheet' => 'ID 10' ),
+	);
+	foreach ( $extra_forms as $extra_form_id => $extra_form ) {
+		try {
+			$extra_entries = cffsp_fetch_entries( $extra_form_id );
+			if ( is_wp_error( $extra_entries ) ) {
+				$warnings[] = 'Form ' . $extra_form_id . ' Excel workbook not written: ' . $extra_entries->get_error_message();
+				continue;
+			}
+			cffcr_write_xlsx(
+				$files[ $extra_form['key'] ]['path'],
+				array( cffsp_generic_sheet( $extra_form_id, $extra_form['sheet'], $extra_entries ) )
+			);
+		} catch ( Exception $e ) {
+			$warnings[] = 'Form ' . $extra_form_id . ' Excel workbook not written: ' . $e->getMessage();
+		}
+	}
+
 	cffsp_create_archive_snapshot( cffsp_archive_year( $archive_year ) );
 
 	update_option(
@@ -937,7 +1069,7 @@ function cffsp_render_page(): void {
 	}
 	?>
 	<div class="wrap cffcr">
-		<h1>Sponsorship Report</h1>
+		<h1>Additional Info Report</h1>
 
 		<?php if ( is_array( $notice ) ) : ?>
 			<div class="notice notice-<?php echo esc_attr( $notice['type'] ); ?> is-dismissible">
@@ -981,7 +1113,7 @@ function cffsp_render_page(): void {
 				</div>
 			</div>
 		<?php else : ?>
-			<p class="cffcr-muted">No sponsorship report has been generated yet. Press <strong>Refresh now</strong> to build the first one.</p>
+			<p class="cffcr-muted">No Additional Info Report has been generated yet. Press <strong>Refresh now</strong> to build the first one.</p>
 		<?php endif; ?>
 
 		<h2>Refresh</h2>
@@ -1008,7 +1140,7 @@ function cffsp_render_page(): void {
 
 			<p class="submit">
 				<button type="submit" class="button button-primary button-hero">Refresh now</button>
-				<span class="cffcr-muted">Reads the entries, rebuilds all five files and records what changed.</span>
+				<span class="cffcr-muted">Reads the entries, rebuilds all eight files and records what changed.</span>
 			</p>
 		</form>
 
@@ -1380,8 +1512,8 @@ add_action(
 	'admin_menu',
 	static function () {
 		add_menu_page(
-			'Sponsorship Report',
-			'Sponsorship Report',
+			'Additional Info Report',
+			'Additional Info Report',
 			'manage_options',
 			CFFSP_SLUG,
 			'cffsp_render_page',

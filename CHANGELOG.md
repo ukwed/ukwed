@@ -8,6 +8,11 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.507 — 2026-12-06
+
+- Renamed Sponsorship Report to **Additional Info Report** (admin menu item, page heading, HTML file label/section heading, error title and empty-state text). The report still contains the sponsorship orders/files exactly as before; internal slug, file names and archive folder (`archive-sponsorship-report`) unchanged.
+- Additional Info Report now also generates three generic Excel exports on Refresh (one row per entry, Entry ID + Date Created + one column per form field, sub-inputs joined): **Newsletter (ID 1) (Excel)** (`newsletter-id-1.xlsx`), **ID 9 (Excel)** (`id-9.xlsx`) and **ID 10 (Excel)** (`id-10.xlsx`). Failures for an individual form are reported as warnings without stopping the sponsorship files. Included in archive snapshots going forward. Plugin bumped to 2.4.507.
+
 ## v2.4.506 — 2026-12-06
 
 - Reverted the Drinks Reports + More rename: dashboard is **Drinks Report** again (menu item, page heading, HTML file label “Drinks report (HTML)”, generated HTML section heading and notices, exactly as before v2.4.505). Plugin bumped to 2.4.506.
