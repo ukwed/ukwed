@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.475
+ * Version:           2.4.476
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.475' );
+define( 'CFFCR_VERSION', '2.4.476' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5099,7 +5099,8 @@ add_filter(
 /*
  * Rename the Wipedown Results links for Forms 4 and 7 to clearer titles.
  * The page is registered by other code, so adjust submenu titles after all
- * menus are registered and also fix any identical in-page link text.
+ * menus are registered (very late priority) and also fix in-page link text,
+ * including links added after page load or inside same-origin frames.
  */
 add_action(
 	'admin_menu',
@@ -5113,21 +5114,21 @@ add_action(
 				continue;
 			}
 			foreach ( $items as $i => $item ) {
-				$title = (string) ( $item[0] ?? '' );
-				$slug  = (string) ( $item[2] ?? '' );
+				$title    = (string) ( $item[0] ?? '' );
+				$slug     = (string) ( $item[2] ?? '' );
 				$haystack = $title . ' ' . $slug;
 				if ( false === stripos( $haystack, 'wipedown' ) ) {
 					continue;
 				}
-				if ( preg_match( '/wipedown\s*[-_ ]*form\s*[-_ ]*4\b/i', $haystack ) ) {
+				if ( preg_match( '/(^|[^0-9])4([^0-9]|$)/', $haystack ) ) {
 					$submenu[ $parent ][ $i ][0] = 'Wipedown Form 4 - All Nomination Entries';
-				} elseif ( preg_match( '/wipedown\s*[-_ ]*form\s*[-_ ]*7\b/i', $haystack ) ) {
+				} elseif ( preg_match( '/(^|[^0-9])7([^0-9]|$)/', $haystack ) ) {
 					$submenu[ $parent ][ $i ][0] = 'Wipedown Form 7 - Supplier Choice Entries';
 				}
 			}
 		}
 	},
-	9999
+	99999
 );
 
 add_action(
@@ -5138,16 +5139,39 @@ add_action(
 		}
 		?>
 		<script>
-		document.addEventListener('DOMContentLoaded', function () {
-			document.querySelectorAll('a').forEach(function (a) {
-				var t = a.textContent.trim();
-				if (/^wipedown form 4$/i.test(t)) {
-					a.textContent = 'Wipedown Form 4 - All Nomination Entries';
-				} else if (/^wipedown form 7$/i.test(t)) {
-					a.textContent = 'Wipedown Form 7 - Supplier Choice Entries';
-				}
-			});
-		});
+		(function () {
+			var NAME4 = 'Wipedown Form 4 - All Nomination Entries';
+			var NAME7 = 'Wipedown Form 7 - Supplier Choice Entries';
+			function renameIn(doc) {
+				if (!doc) { return; }
+				try {
+					doc.querySelectorAll('a,button').forEach(function (a) {
+						var t = (a.textContent || '').trim().replace(/\s+/g, ' ');
+						if (t === NAME4 || t === NAME7) { return; }
+						var h = a.href || '';
+						var hay = t + ' ' + h;
+						if (!/wipedown/i.test(hay)) { return; }
+						var is4 = (/wipedown/i.test(t) && /(^|[^0-9])4([^0-9]|$)/.test(t)) || /wipedown[^"'&]*\b4\b/i.test(h) || /[?&]form[^=&]*=4(&|$)/i.test(h);
+						var is7 = (/wipedown/i.test(t) && /(^|[^0-9])7([^0-9]|$)/.test(t)) || /wipedown[^"'&]*\b7\b/i.test(h) || /[?&]form[^=&]*=7(&|$)/i.test(h);
+						if (is4) { a.textContent = NAME4; }
+						else if (is7) { a.textContent = NAME7; }
+					});
+				} catch (e) {}
+			}
+			function run() {
+				renameIn(document);
+				Array.prototype.forEach.call(document.querySelectorAll('iframe'), function (f) {
+					try { renameIn(f.contentDocument); } catch (e) {}
+				});
+			}
+			document.addEventListener('DOMContentLoaded', run);
+			window.addEventListener('load', run);
+			if (document.body && window.MutationObserver) {
+				new MutationObserver(run).observe(document.body, { childList: true, subtree: true, characterData: true });
+			}
+			var tries = 0;
+			var iv = setInterval(function () { run(); if (++tries > 30) { clearInterval(iv); } }, 500);
+		})();
 		</script>
 		<?php
 	},

@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.476 — 2026-12-06
+
+- Wipedown Results rename made robust: submenu matching now runs at very late menu priority and matches by title/slug containing “wipedown” plus a standalone 4/7; the in-page script matches by link text *or* href, runs repeatedly (MutationObserver + retries, incl. same-origin frames) to catch late-added links. Plugin bumped to 2.4.476.
+
 ## v2.4.475 — 2026-12-06
 
 - Gravity Forms “Wipedown Results” links renamed: “wipedown form 4” → **Wipedown Form 4 - All Nomination Entries** and “wipedown form 7” → **Wipedown Form 7 - Supplier Choice Entries** (admin submenu titles plus identical in-page link text on the wipedown_results screen).
