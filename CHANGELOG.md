@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.497 — 2026-12-06
+
+- Award Contenders gains an alternative **Business feedback by business (ZIP)** download: same flat per-business workbooks as the scores ZIP, but with all score fields removed (Value for Money, Quality of Work, Communication, Friendliness, Reliability and Survey Total Score), keeping Business Type, Business to Vote For, voter name/email, Wedding Date, Submitted and Additional Comments. Included in archive snapshots going forward. Award Contenders module bumped to 1.3.68.
+
 ## v2.4.496 — 2026-12-06
 
 - Combined business record 1679 with 3RDEYEIMAGES WEDDING PHOTOGRAPHY (added to the vote alias map): its 8 Best Wedding Photographer votes — comments referring to James (and Amy) — now attribute to the 3rdEyeImages entry in vote counts, survey scores, Business Scores rows and by-business ZIP grouping/sorting. Award Contenders module bumped to 1.3.67.

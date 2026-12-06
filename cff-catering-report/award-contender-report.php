@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.67' );
+	define( 'CFFAC_VERSION', '1.3.68' );
 }
 
 /* -------------------------------------------------------------------------
@@ -589,7 +589,7 @@ function cffac_score_comment_rows( array $entries ): array {
  * ZIP with one workbook per business name at the zip root, each containing
  * all of that business's individual Form 5 score/comment entries together.
  */
-function cffac_write_scores_by_business_zip( array $entries, string $path ): void {
+function cffac_write_scores_by_business_zip( array $entries, string $path, bool $include_scores = true ): void {
 	if ( ! class_exists( 'ZipArchive' ) ) {
 		throw new Exception( 'ZipArchive is not available on this server.' );
 	}
@@ -615,6 +615,18 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 		$columns[] = array(
 			'header' => $header,
 			'width'  => $widths[ $header ] ?? 20,
+		);
+	}
+
+	if ( ! $include_scores ) {
+		$score_headers = array( 'Value for Money', 'Quality of Work', 'Communication', 'Friendliness', 'Reliability', 'Survey Total Score' );
+		$columns       = array_values(
+			array_filter(
+				$columns,
+				static function ( $column ) use ( $score_headers ) {
+					return ! in_array( $column['header'] ?? '', $score_headers, true );
+				}
+			)
 		);
 	}
 
@@ -650,6 +662,9 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 			foreach ( $group['rows'] as $score_row ) {
 				$row_cells = array();
 				foreach ( $score_row as $i => $cell ) {
+					if ( ! $include_scores && $i >= 7 && $i <= 12 ) {
+						continue;
+					}
 					$row_cells[] = cffcr_cell( $cell, $i >= 7 && $i <= 12, 12 === $i ? 12 : 0 );
 				}
 				$cells[] = $row_cells;
@@ -660,7 +675,7 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 				$tmp_path,
 				array(
 					array(
-						'name'    => 'Scores & Comments',
+						'name'    => $include_scores ? 'Scores & Comments' : 'Comments',
 						'columns' => $columns,
 						'rows'    => $cells,
 						'filter'  => true,
@@ -696,6 +711,7 @@ function cffac_files(): array {
 		'report' => array( 'path' => $dir . '/awards-contender-report.html', 'label' => 'Award Contender report (HTML)', 'mime' => 'text/html; charset=utf-8', 'ext' => 'html' ),
 		'scores-xlsx' => array( 'path' => $dir . '/awards-contender-scores-comments.xlsx', 'label' => 'Business Scores and Feedback (Excel)', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'ext' => 'xlsx' ),
 		'scores-zip' => array( 'path' => $dir . '/awards-contender-scores-comments-by-business.zip', 'label' => 'Individual scores & comments by business (ZIP)', 'mime' => 'application/zip', 'ext' => 'zip' ),
+		'feedback-zip' => array( 'path' => $dir . '/awards-contender-feedback-by-business.zip', 'label' => 'Business feedback by business (ZIP)', 'mime' => 'application/zip', 'ext' => 'zip' ),
 	);
 }
 function cffac_archive_year( $year = '' ): string {
@@ -1315,6 +1331,12 @@ function cffac_generate( string $archive_year = '2026' ) {
 		cffac_write_scores_by_business_zip( $entries, $files['scores-zip']['path'] );
 	} catch ( Exception $e ) {
 		$warnings[] = 'Scores by business zip not written: ' . $e->getMessage();
+	}
+
+	try {
+		cffac_write_scores_by_business_zip( $entries, $files['feedback-zip']['path'], false );
+	} catch ( Exception $e ) {
+		$warnings[] = 'Feedback by business zip not written: ' . $e->getMessage();
 	}
 
 	try {
