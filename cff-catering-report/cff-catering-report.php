@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.504
+ * Version:           2.4.505
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.504' );
+define( 'CFFCR_VERSION', '2.4.505' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -3954,7 +3954,7 @@ function cffdr_files(): array {
 		),
 		'report'      => array(
 			'path'  => $dir . '/awards-drinks-report.html',
-			'label' => 'Drinks report (HTML)',
+			'label' => 'Drinks Reports + More (HTML)',
 			'mime'  => 'text/html; charset=utf-8',
 			'ext'   => 'html',
 		),
@@ -4112,12 +4112,12 @@ function cffdr_client_files(): array {
 function cffdr_send_client_file( string $key ): void {
 	$files = cffdr_client_files();
 	if ( ! isset( $files[ $key ] ) ) {
-		wp_die( 'Unknown script.', 'Drinks Report', array( 'response' => 404 ) );
+		wp_die( 'Unknown script.', 'Drinks Reports + More', array( 'response' => 404 ) );
 	}
 
 	$file = $files[ $key ];
 	if ( ! is_readable( $file['path'] ) ) {
-		wp_die( 'That script is missing from the plugin folder.', 'Drinks Report', array( 'response' => 404 ) );
+		wp_die( 'That script is missing from the plugin folder.', 'Drinks Reports + More', array( 'response' => 404 ) );
 	}
 
 	$contents = (string) file_get_contents( $file['path'] );
@@ -4775,7 +4775,7 @@ function cffdr_html( array $ctx, array $changed ): string {
 	}
 
 	$template = (string) file_get_contents( $template_path );
-	return str_replace( array( '{{TITLE}}', '{{SECTION}}', '{{BODY}}' ), array( esc_html( $ctx['form_name'] ), 'Drinks Report', $body ), $template );
+	return str_replace( array( '{{TITLE}}', '{{SECTION}}', '{{BODY}}' ), array( esc_html( $ctx['form_name'] ), 'Drinks Reports + More', $body ), $template );
 }
 
 /**
@@ -4996,8 +4996,8 @@ add_action(
 	'admin_menu',
 	static function () {
 		add_menu_page(
-			'Drinks Report',
-			'Drinks Report',
+			'Drinks Reports + More',
+			'Drinks Reports + More',
 			'manage_options',
 			CFFDR_SLUG,
 			'cffdr_render_page',
@@ -5168,7 +5168,7 @@ function cffdr_render_page(): void {
 
 	?>
 	<div class="wrap cffcr">
-		<h1>Drinks Report</h1>
+		<h1>Drinks Reports + More</h1>
 
 		<?php if ( is_array( $notice ) ) : ?>
 			<div class="notice notice-<?php echo esc_attr( $notice['type'] ); ?> is-dismissible">
@@ -5212,7 +5212,7 @@ function cffdr_render_page(): void {
 				</div>
 			</div>
 		<?php else : ?>
-			<p class="cffcr-muted">No drinks report has been generated yet. Press <strong>Refresh now</strong> to build the first one.</p>
+			<p class="cffcr-muted">No Drinks Reports + More report has been generated yet. Press <strong>Refresh now</strong> to build the first one.</p>
 		<?php endif; ?>
 
 		<h2>Refresh</h2>
@@ -5437,7 +5437,7 @@ add_action(
 			);
 		} else {
 			$message = sprintf(
-				'Drinks report refreshed: %d bookings, %d drinks, %s GBP total. %s',
+				'Drinks Reports + More refreshed: %d bookings, %d drinks, %s GBP total. %s',
 				$result['bookings'],
 				$result['drinks'],
 				number_format( (float) $result['value'], 2 ),

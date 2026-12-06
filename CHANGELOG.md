@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.505 — 2026-12-06
+
+- Renamed the Drinks Report dashboard to **Drinks Reports + More**: admin menu item, page heading, HTML file label (“Drinks Reports + More (HTML)”), generated HTML report section heading, and refresh notices. Internal slug (`cff-drinks-report`), file names, REST routes and archive folder (`archive-drinks-report`) unchanged. Plugin bumped to 2.4.505.
+
 ## v2.4.504 — 2026-12-06
 
 - Combined Excel file relabelled to **Combined Finalist Score and Feedback (Excel)** and its filename renamed to match: `combined-finalist-score-and-feedback.xlsx` (was `awards-contender-scores-comments.xlsx`). Generated on next Refresh; award-contender archive snapshots pick up the new name (one-time override cleans up the old-named archive copy). Award Contenders module bumped to 1.3.75.
