@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.475 — 2026-12-06
+
+- Gravity Forms “Wipedown Results” links renamed: “wipedown form 4” → **Wipedown Form 4 - All Nomination Entries** and “wipedown form 7” → **Wipedown Form 7 - Supplier Choice Entries** (admin submenu titles plus identical in-page link text on the wipedown_results screen).
+
 ## v2.4.474 — 2026-12-06
 
 - Supplier Choice archive copies created before the rename now have their long comments column header patched to **Additional Comments** in place (CSV/HTML text replace; XLSX zip entry replace) on the next generation — archived data otherwise remains frozen. Plugin bumped to 2.4.474.

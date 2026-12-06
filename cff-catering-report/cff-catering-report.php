@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.474
+ * Version:           2.4.475
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.474' );
+define( 'CFFCR_VERSION', '2.4.475' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5094,6 +5094,64 @@ add_filter(
 		return $order;
 	},
 	999
+);
+
+/*
+ * Rename the Wipedown Results links for Forms 4 and 7 to clearer titles.
+ * The page is registered by other code, so adjust submenu titles after all
+ * menus are registered and also fix any identical in-page link text.
+ */
+add_action(
+	'admin_menu',
+	static function () {
+		global $submenu;
+		if ( empty( $submenu ) || ! is_array( $submenu ) ) {
+			return;
+		}
+		foreach ( $submenu as $parent => $items ) {
+			if ( ! is_array( $items ) ) {
+				continue;
+			}
+			foreach ( $items as $i => $item ) {
+				$title = (string) ( $item[0] ?? '' );
+				$slug  = (string) ( $item[2] ?? '' );
+				$haystack = $title . ' ' . $slug;
+				if ( false === stripos( $haystack, 'wipedown' ) ) {
+					continue;
+				}
+				if ( preg_match( '/wipedown\s*[-_ ]*form\s*[-_ ]*4\b/i', $haystack ) ) {
+					$submenu[ $parent ][ $i ][0] = 'Wipedown Form 4 - All Nomination Entries';
+				} elseif ( preg_match( '/wipedown\s*[-_ ]*form\s*[-_ ]*7\b/i', $haystack ) ) {
+					$submenu[ $parent ][ $i ][0] = 'Wipedown Form 7 - Supplier Choice Entries';
+				}
+			}
+		}
+	},
+	9999
+);
+
+add_action(
+	'admin_footer',
+	static function () {
+		if ( ! isset( $_GET['page'] ) || 'wipedown_results' !== sanitize_key( wp_unslash( $_GET['page'] ) ) ) {
+			return;
+		}
+		?>
+		<script>
+		document.addEventListener('DOMContentLoaded', function () {
+			document.querySelectorAll('a').forEach(function (a) {
+				var t = a.textContent.trim();
+				if (/^wipedown form 4$/i.test(t)) {
+					a.textContent = 'Wipedown Form 4 - All Nomination Entries';
+				} else if (/^wipedown form 7$/i.test(t)) {
+					a.textContent = 'Wipedown Form 7 - Supplier Choice Entries';
+				}
+			});
+		});
+		</script>
+		<?php
+	},
+	9999
 );
 
 function cffdr_download_url( string $key, bool $inline = false ): string {
