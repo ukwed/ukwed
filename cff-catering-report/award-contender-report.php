@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.56' );
+	define( 'CFFAC_VERSION', '1.3.57' );
 }
 
 /* -------------------------------------------------------------------------
@@ -300,6 +300,60 @@ function cffac_vote_stamp( array $entry ): string {
 	return $ts > 0 ? wp_date( 'd M Y H:i', $ts ) : $dc;
 }
 
+function cffac_score_num_fmt( $n ): string {
+	return rtrim( rtrim( number_format( (float) $n, 1 ), '0' ), '.' );
+}
+
+function cffac_vote_weighted_score( array $vote, string $fid, $field = null ): ?float {
+	if ( is_object( $field ) && function_exists( 'gf_survey' ) ) {
+		$survey = gf_survey();
+		if ( is_object( $survey ) && method_exists( $survey, 'get_field_score' ) ) {
+			$score = $survey->get_field_score( $field, $vote );
+			if ( is_numeric( $score ) ) {
+				return (float) $score;
+			}
+		}
+	}
+
+	$raw = $vote[ $fid ] ?? $vote[ $fid . '.1' ] ?? '';
+	if ( is_array( $raw ) ) {
+		$raw = reset( $raw );
+	}
+	$raw = cffcr_clean( $raw );
+	if ( is_object( $field ) && ! empty( $field->choices ) && is_array( $field->choices ) ) {
+		foreach ( $field->choices as $choice ) {
+			$c_value = is_object( $choice ) ? ( $choice->value ?? '' ) : ( $choice['value'] ?? '' );
+			$c_text  = is_object( $choice ) ? ( $choice->text ?? $choice->label ?? '' ) : ( $choice['text'] ?? $choice['label'] ?? '' );
+			$c_score = is_object( $choice ) ? ( $choice->score ?? null ) : ( $choice['score'] ?? null );
+			if ( is_numeric( $c_score ) && ( (string) $c_value === $raw || (string) $c_text === $raw ) ) {
+				return (float) $c_score;
+			}
+		}
+	}
+
+	return null;
+}
+
+function cffac_score_max( $field, string $fid ): float {
+	$defaults = array(
+		'15' => 15.0,
+		'17' => 10.0,
+		'18' => 20.0,
+		'20' => 17.0,
+		'21' => 13.0,
+	);
+	$max = $defaults[ $fid ] ?? 10.0;
+	if ( is_object( $field ) && ! empty( $field->choices ) && is_array( $field->choices ) ) {
+		foreach ( $field->choices as $choice ) {
+			$c_score = is_object( $choice ) ? ( $choice->score ?? null ) : ( $choice['score'] ?? null );
+			if ( is_numeric( $c_score ) ) {
+				$max = max( $max, (float) $c_score );
+			}
+		}
+	}
+	return $max;
+}
+
 function cffac_vote_score( array $vote, string $fid, $field = null ): string {
 	/*
 	 * The voter-facing rating is the choice label (1-10), available via
@@ -440,10 +494,15 @@ function cffac_score_comment_rows( array $entries ): array {
 		$total  = 0.0;
 		$count  = 0;
 		foreach ( array( '15', '17', '18', '20', '21' ) as $fid ) {
-			$score    = cffac_vote_score( $vote, $fid, $score_fields[ $fid ] ?? null );
-			$scores[] = $score;
-			if ( is_numeric( $score ) ) {
-				$total += (float) $score;
+			$rating   = cffac_vote_score( $vote, $fid, $score_fields[ $fid ] ?? null );
+			$weighted = cffac_vote_weighted_score( $vote, $fid, $score_fields[ $fid ] ?? null );
+			if ( is_numeric( $rating ) && null !== $weighted ) {
+				$scores[] = $rating . ' (' . cffac_score_num_fmt( $weighted ) . '/' . cffac_score_num_fmt( cffac_score_max( $score_fields[ $fid ] ?? null, $fid ) ) . ')';
+			} else {
+				$scores[] = $rating;
+			}
+			if ( is_numeric( $rating ) ) {
+				$total += (float) $rating;
 				$count++;
 			}
 		}

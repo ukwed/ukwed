@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.486 — 2026-12-06
+
+- Business Scores individual score columns now show the voter rating with its weighted mark in brackets, e.g. Communication “9 (18/20)”, Value for Money “8 (12/15)”, Friendliness “10 (17/17)” — weighted points from the Survey API over each field’s maximum choice score. Applies to the combined workbook and by-business ZIP sheets. Award Contenders module bumped to 1.3.57.
+
 ## v2.4.485 — 2026-12-06
 
 - Business Scores and Feedback: removed the Average Score column; the total column is now **Survey Total Score**, populated from each Form 5 entry’s `gsurvey_score` value (falling back to the sum of the five ratings). Award Contenders module bumped to 1.3.56.
