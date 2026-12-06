@@ -115,6 +115,9 @@ function cffsc_fields( int $form_id ): array {
 		$type  = strtolower( (string) ( is_object( $field ) ? ( $field->type ?? '' ) : ( $field['type'] ?? '' ) ) );
 		$label = is_object( $field ) ? ( $field->label ?? '' ) : ( $field['label'] ?? '' );
 		$label = cffcr_clean( $label );
+		if ( false !== stripos( $label, 'additional comments' ) && false !== stripos( $label, 'deserving' ) ) {
+			$label = 'Additional Comments';
+		}
 		if ( '' === (string) $id || in_array( $type, $skip, true ) ) {
 			continue;
 		}
