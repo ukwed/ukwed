@@ -389,6 +389,67 @@ function cffsc_resolve_file_key( string $key ): ?array {
 	return null;
 }
 
+/**
+ * Archives frozen before the “Additional Comments” rename still contain the
+ * long Gravity Forms field label as their column header. Patch just that
+ * header text inside existing archive files for the given year (data is
+ * otherwise left frozen). Idempotent: once replaced, nothing changes.
+ */
+function cffsc_repair_archive_header( string $year = '2026' ): void {
+	$long = 'Share any additional comments about why your nominated supplier is deserving of this special award. Your feedback could be the deciding factor in the event of a tie! (Limit: 300 characters)';
+
+	foreach ( cffsc_archive_files( $year ) as $archive_file ) {
+		$path = $archive_file['path'];
+		if ( ! is_readable( $path ) ) {
+			continue;
+		}
+
+		if ( 'xlsx' === $archive_file['ext'] ) {
+			if ( ! class_exists( 'ZipArchive' ) ) {
+				continue;
+			}
+			$zin = new ZipArchive();
+			if ( true !== $zin->open( $path ) ) {
+				continue;
+			}
+			$tmp   = $path . '.tmp';
+			$zout  = new ZipArchive();
+			if ( true !== $zout->open( $tmp, ZipArchive::CREATE | ZipArchive::OVERWRITE ) ) {
+				$zin->close();
+				continue;
+			}
+			$changed = false;
+			for ( $i = 0; $i < $zin->numFiles; $i++ ) {
+				$stat    = $zin->statIndex( $i );
+				$name    = $stat['name'] ?? '';
+				$content = $zin->getFromIndex( $i );
+				if ( false === $content ) {
+					continue;
+				}
+				if ( false !== strpos( $content, $long ) ) {
+					$content = str_replace( $long, 'Additional Comments', $content );
+					$changed = true;
+				}
+				$zout->addFromString( $name, $content );
+			}
+			$zin->close();
+			$zout->close();
+			if ( $changed ) {
+				@rename( $tmp, $path );
+			} else {
+				@unlink( $tmp );
+			}
+			continue;
+		}
+
+		$contents = file_get_contents( $path );
+		if ( false === $contents || false === strpos( $contents, $long ) ) {
+			continue;
+		}
+		@file_put_contents( $path, str_replace( $long, 'Additional Comments', $contents ) );
+	}
+}
+
 function cffsc_create_archive_snapshot( string $year = '2026' ): int {
 	$created = 0;
 	$year    = cffsc_archive_year( $year );
@@ -402,6 +463,7 @@ function cffsc_create_archive_snapshot( string $year = '2026' ): int {
 			$created++;
 		}
 	}
+	cffsc_repair_archive_header( $year );
 	return $created;
 }
 
