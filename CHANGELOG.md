@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.491 — 2026-12-06
+
+- Combined business record “1007” with KS PHOTOBOOTHS LTD: Form 5 votes carrying business ID 1007 are now attributed to the KS PHOTOBOOTHS LTD Form 4 entry everywhere votes are counted/scored and in the Business Scores workbooks/ZIP (previously they appeared as a separate “1007” business and KS showed only 1 vote). Award Contenders module bumped to 1.3.62.
+
 ## v2.4.490 — 2026-12-06
 
 - Fix scores-by-business ZIP not generating: temporary per-business workbooks were deleted immediately after `ZipArchive::addFile()` but before the archive was closed/written, leaving empty/missing entries. Temp files are now kept until the zip is closed, then cleaned up. Award Contenders module bumped to 1.3.61.

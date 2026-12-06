@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.61' );
+	define( 'CFFAC_VERSION', '1.3.62' );
 }
 
 /* -------------------------------------------------------------------------
@@ -185,6 +185,37 @@ function cffac_email( array $entry ): string {
 	return (string) $v;
 }
 
+function cffac_ks_entry_id(): string {
+	static $ks_id = null;
+	if ( null !== $ks_id ) {
+		return $ks_id;
+	}
+	$ks_id = '';
+	if ( class_exists( 'GFAPI' ) ) {
+		$entries = @GFAPI::get_entries( cffac_form_id(), array( 'status' => 'active' ), null, array( 'offset' => 0, 'page_size' => 500 ) );
+		if ( is_array( $entries ) ) {
+			foreach ( $entries as $candidate ) {
+				if ( is_array( $candidate ) && 'ks photobooths ltd' === strtolower( cffac_company_name( $candidate ) ) ) {
+					$ks_id = trim( (string) ( $candidate['id'] ?? '' ) );
+					break;
+				}
+			}
+		}
+	}
+	return $ks_id;
+}
+
+function cffac_norm_biz_id( $biz_id ): string {
+	$biz_id = trim( (string) $biz_id );
+	if ( '1007' === $biz_id ) {
+		$ks_id = cffac_ks_entry_id();
+		if ( '' !== $ks_id ) {
+			return $ks_id;
+		}
+	}
+	return $biz_id;
+}
+
 function cffac_vote_count( array $entry ): string {
 	static $map = null;
 	if ( null === $map ) {
@@ -200,7 +231,7 @@ function cffac_vote_count( array $entry ): string {
 					if ( ! is_array( $v ) ) {
 						continue;
 					}
-					$bizId = trim( (string) ( $v['3'] ?? '' ) );
+					$bizId = cffac_norm_biz_id( trim( (string) ( $v['3'] ?? '' ) ) );
 					if ( '' === $bizId ) {
 						continue;
 					}
@@ -235,7 +266,7 @@ function cffac_survey_total_score( array $entry ): string {
 				if ( ! is_array( $page ) || empty( $page ) ) { break; }
 				foreach ( $page as $v ) {
 					if ( ! is_array( $v ) ) { continue; }
-					$bizId = trim( (string) ( $v['3'] ?? '' ) );
+					$bizId = cffac_norm_biz_id( trim( (string) ( $v['3'] ?? '' ) ) );
 					if ( '' === $bizId ) { continue; }
 					$score = $v['gsurvey_score'] ?? ( $v['gsurvey_score'] ?? '' );
 					if ( is_array( $score ) ) { $score = implode( '', $score ); }
@@ -461,7 +492,8 @@ function cffac_score_comment_rows( array $entries ): array {
 	$rows = array();
 	foreach ( $votes as $vote ) {
 		$biz_id   = trim( (string) ( $vote['3'] ?? '' ) );
-		$business = $by_id[ $biz_id ] ?? array();
+		$lookup_id = cffac_norm_biz_id( $biz_id );
+		$business = $by_id[ $lookup_id ] ?? array();
 
 		$choice_label = '';
 		if ( empty( $business ) && is_object( $biz_field ) && method_exists( $biz_field, 'get_value_export' ) ) {
