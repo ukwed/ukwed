@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.483 — 2026-12-06
+
+- Temporary diagnostic REST endpoint (`cffac/v1/diag-scores`, manage_options only) returning recent Form 5 entries' raw Likert values, export values, Survey API scores and this plugin's extracted scores, to correct the Business Scores extraction. To be removed in the following fix release. Award Contenders module bumped to 1.3.54.
+
 ## v2.4.482 — 2026-12-06
 
 - Business Scores and Feedback workbook/ZIP column layout and extraction fixes: removed the Business ID column and the derived Category column; order is now Business Type, Business to Vote For, First Name, Last Name, Your Email, Wedding Date, Submitted, the five individual scores, Total/Average and Additional Comments. Individual Likert scores are read via the Survey score/export APIs (raw values are internal codes), totals recomputed from them, and business resolution falls back from entry ID to choice label/name match/direct entry lookup so names are not blank. File label renamed to **Business Scores and Feedback (Excel)**. Award Contenders module bumped to 1.3.53.
