@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.74' );
+	define( 'CFFAC_VERSION', '1.3.75' );
 }
 
 /* -------------------------------------------------------------------------
@@ -710,7 +710,7 @@ function cffac_files(): array {
 		'csv'    => array( 'path' => $dir . '/awards-contender-entries.csv', 'label' => 'Award Contender entries (CSV)', 'mime' => 'text/csv; charset=utf-8', 'ext' => 'csv' ),
 		'xlsx'   => array( 'path' => $dir . '/awards-contender-entries.xlsx', 'label' => 'Award Contender entries (Excel)', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'ext' => 'xlsx' ),
 		'report' => array( 'path' => $dir . '/awards-contender-report.html', 'label' => 'Award Contender report (HTML)', 'mime' => 'text/html; charset=utf-8', 'ext' => 'html' ),
-		'scores-xlsx' => array( 'path' => $dir . '/awards-contender-scores-comments.xlsx', 'label' => 'Individual Finalist Score and Feedback (Excel)', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'ext' => 'xlsx' ),
+		'scores-xlsx' => array( 'path' => $dir . '/combined-finalist-score-and-feedback.xlsx', 'label' => 'Combined Finalist Score and Feedback (Excel)', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'ext' => 'xlsx' ),
 		'scores-zip' => array( 'path' => $dir . '/finalist-feedback-and-scores-for-' . $feedback_year . '.zip', 'label' => 'Individual Finalist Feedback & Scores for ' . $feedback_year . ' (ZIP)', 'mime' => 'application/zip', 'ext' => 'zip' ),
 		'feedback-zip' => array( 'path' => $dir . '/finalist-feedback-for-' . $feedback_year . '.zip', 'label' => 'Individual Finalist Feedback for ' . $feedback_year . ' (ZIP)', 'mime' => 'application/zip', 'ext' => 'zip' ),
 	);

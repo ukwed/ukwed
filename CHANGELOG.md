@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.504 — 2026-12-06
+
+- Combined Excel file relabelled to **Combined Finalist Score and Feedback (Excel)** and its filename renamed to match: `combined-finalist-score-and-feedback.xlsx` (was `awards-contender-scores-comments.xlsx`). Generated on next Refresh; award-contender archive snapshots pick up the new name (one-time override cleans up the old-named archive copy). Award Contenders module bumped to 1.3.75.
+
 ## v2.4.503 — 2026-12-06
 
 - Excel label renamed to **Individual Finalist Score and Feedback (Excel)** to match the Individual Finalist ZIP labels. Filename unchanged. Award Contenders module bumped to 1.3.74.
