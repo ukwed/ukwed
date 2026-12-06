@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.512 — 2026-12-06
+
+- Removed “(ID …)” from the Additional Info Report Excel labels: **Newsletter (Excel)**, **Suppliers Review Survey (Excel)** and **Accommodation Booking (Excel)**. File names and worksheets unchanged. Plugin bumped to 2.4.512.
+
 ## v2.4.511 — 2026-12-06
 
 - ID 10 Excel renamed by removing “2026 Awards”: **Accommodation Booking (ID 10) (Excel)**, file `accommodation-booking.xlsx`, worksheet “Accommodation Booking”. Plugin bumped to 2.4.511.

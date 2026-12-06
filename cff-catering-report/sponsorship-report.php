@@ -483,19 +483,19 @@ function cffsp_files(): array {
 		),
 		'id-1-xlsx'   => array(
 			'path'  => $dir . '/newsletter.xlsx',
-			'label' => 'Newsletter (ID 1) (Excel)',
+			'label' => 'Newsletter (Excel)',
 			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 			'ext'   => 'xlsx',
 		),
 		'id-9-xlsx'   => array(
 			'path'  => $dir . '/suppliers-review-survey.xlsx',
-			'label' => 'Suppliers Review Survey (ID 9) (Excel)',
+			'label' => 'Suppliers Review Survey (Excel)',
 			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 			'ext'   => 'xlsx',
 		),
 		'id-10-xlsx'  => array(
 			'path'  => $dir . '/accommodation-booking.xlsx',
-			'label' => 'Accommodation Booking (ID 10) (Excel)',
+			'label' => 'Accommodation Booking (Excel)',
 			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 			'ext'   => 'xlsx',
 		),
