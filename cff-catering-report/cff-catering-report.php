@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.470
+ * Version:           2.4.471
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.470' );
+define( 'CFFCR_VERSION', '2.4.471' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -3972,13 +3972,118 @@ function cffdr_files(): array {
 	);
 }
 
-function cffdr_stream( string $key, bool $inline = false ): void {
+function cffdr_archive_year( $year = '' ): string {
+	$year = preg_replace( '/[^0-9]/', '', (string) $year );
+	return ( 4 === strlen( $year ) ) ? $year : '2026';
+}
+
+function cffdr_archive_dir(): string {
+	$dir = cffcr_base_dir() . '/archive-drinks-report';
+	if ( ! is_dir( $dir ) ) {
+		wp_mkdir_p( $dir );
+	}
+	if ( is_dir( $dir ) && ! file_exists( $dir . '/index.php' ) ) {
+		@file_put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n" );
+	}
+	return $dir;
+}
+
+/**
+ * Frozen YYYY- copies of the drinks files. Existing snapshots are never
+ * overwritten, so archived files stay fixed at first capture.
+ *
+ * @return array<string, array{path:string,label:string,mime:string,ext:string}>
+ */
+function cffdr_archive_files( string $year = '2026' ): array {
+	$out  = array();
+	$year = cffdr_archive_year( $year );
+	$dir  = cffdr_archive_dir();
+	foreach ( cffdr_files() as $key => $file ) {
+		$out[ $year . '-' . $key ] = array(
+			'path'  => $dir . '/' . $year . '-' . basename( $file['path'] ),
+			'label' => $file['label'],
+			'mime'  => $file['mime'],
+			'ext'   => $file['ext'],
+		);
+	}
+	return $out;
+}
+
+/**
+ * @return array<int,string>
+ */
+function cffdr_archive_years(): array {
+	$dir   = cffdr_archive_dir();
+	$years = array();
+	if ( is_dir( $dir ) ) {
+		$names = scandir( $dir );
+		if ( is_array( $names ) ) {
+			foreach ( $names as $name ) {
+				if ( preg_match( '/^(\d{4})-/', $name, $m ) ) {
+					$years[] = $m[1];
+				}
+			}
+		}
+	}
+	$years = array_values( array_unique( $years ) );
+	sort( $years, SORT_STRING );
+	return $years;
+}
+
+function cffdr_next_archive_year(): string {
+	$years = cffdr_archive_years();
+	if ( empty( $years ) ) {
+		return cffdr_archive_year( function_exists( 'current_time' ) ? current_time( 'Y' ) : date( 'Y' ) );
+	}
+	return cffdr_archive_year( (string) ( max( array_map( 'intval', $years ) ) + 1 ) );
+}
+
+/**
+ * @return array{path:string,label:string,mime:string,ext:string}|null
+ */
+function cffdr_resolve_file_key( string $key ): ?array {
 	$files = cffdr_files();
-	if ( ! isset( $files[ $key ] ) ) {
+	if ( isset( $files[ $key ] ) ) {
+		return $files[ $key ];
+	}
+	if ( preg_match( '/^(\d{4})-(.+)$/', $key, $m ) ) {
+		$base_key = $m[2];
+		if ( isset( $files[ $base_key ] ) ) {
+			$year = cffdr_archive_year( $m[1] );
+			return array(
+				'path'  => cffdr_archive_dir() . '/' . $year . '-' . basename( $files[ $base_key ]['path'] ),
+				'label' => $files[ $base_key ]['label'],
+				'mime'  => $files[ $base_key ]['mime'],
+				'ext'   => $files[ $base_key ]['ext'],
+			);
+		}
+	}
+	return null;
+}
+
+function cffdr_create_archive_snapshot( string $year = '2026' ): int {
+	$created = 0;
+	$year    = cffdr_archive_year( $year );
+	$dir     = cffdr_archive_dir();
+	foreach ( cffdr_files() as $file ) {
+		$target = $dir . '/' . $year . '-' . basename( $file['path'] );
+		if ( file_exists( $target ) ) {
+			continue;
+		}
+		if ( is_readable( $file['path'] ) && @copy( $file['path'], $target ) ) {
+			$created++;
+		}
+	}
+	return $created;
+}
+
+function cffdr_stream( string $key, bool $inline = false ): void {
+	$file = cffdr_resolve_file_key( $key );
+	if ( null === $file ) {
 		wp_die( 'Unknown file.', 'Report', array( 'response' => 404 ) );
 	}
 
-	cffcr_send_file( $files[ $key ], $inline );
+	cffcr_send_file( $file, $inline );
 }
 
 /**
@@ -4675,7 +4780,7 @@ function cffdr_html( array $ctx, array $changed ): string {
 /**
  * @return array|WP_Error
  */
-function cffdr_generate() {
+function cffdr_generate( string $archive_year = '2026' ) {
 	$form_id = cffdr_form_id();
 	$entries = cffcr_fetch_entries( $form_id );
 
@@ -4833,6 +4938,8 @@ function cffdr_generate() {
 	} catch ( Exception $e ) {
 		return new WP_Error( 'cffdr_write_failed', $e->getMessage() );
 	}
+
+	cffdr_create_archive_snapshot( cffdr_archive_year( $archive_year ) );
 
 	update_option(
 		CFFDR_OPT_STATE,
@@ -5193,6 +5300,61 @@ function cffdr_render_page(): void {
 			<?php wp_nonce_field( 'cffdr_reset' ); ?>
 			<button type="submit" class="button">Clear baseline</button>
 		</form>
+
+		<h2>Archive</h2>
+		<div class="cffcr-card cffcr-archive" style="margin-top:14px;">
+			<?php $archive_years = cffdr_archive_years(); ?>
+			<?php $next_archive_year = cffdr_next_archive_year(); ?>
+
+			<?php if ( empty( $archive_years ) ) : ?>
+				<p class="cffcr-muted" style="margin-bottom:12px;">No archived reports yet. Use the button below to create the <?php echo esc_html( $next_archive_year ); ?> archive.</p>
+			<?php else : ?>
+				<?php $archive_first = true; ?>
+				<?php foreach ( $archive_years as $archive_year ) : ?>
+					<?php $archive_files = cffdr_archive_files( $archive_year ); ?>
+					<h3 style="margin:<?php echo $archive_first ? '0' : '18px'; ?> 0 6px;font-size:13px;"><?php echo esc_html( $archive_year ); ?> Archive Information</h3>
+					<?php $archive_first = false; ?>
+					<p class="cffcr-muted">Frozen copies of the files above, saved in the archive folder. They are not updated by future refreshes.</p>
+					<table class="widefat striped cffcr-files" style="margin-top:8px;">
+						<tbody>
+						<?php foreach ( $archive_files as $archive_key => $archive_file ) : ?>
+							<?php
+							$archive_exists = is_readable( $archive_file['path'] );
+							$archive_when   = $archive_exists ? wp_date( 'j M Y, H:i', filemtime( $archive_file['path'] ) ) : '';
+							$archive_size   = $archive_exists ? size_format( filesize( $archive_file['path'] ) ) : '';
+							?>
+							<tr>
+								<td>
+									<strong><?php echo esc_html( $archive_file['label'] ); ?></strong><br>
+									<code><?php echo esc_html( basename( $archive_file['path'] ) ); ?></code>
+								</td>
+								<td><?php echo $archive_exists ? esc_html( $archive_when ) : '<span class="cffcr-muted">not archived yet</span>'; ?></td>
+								<td><?php echo esc_html( $archive_size ); ?></td>
+								<td>
+									<?php if ( $archive_exists ) : ?>
+										<a class="button button-small" href="<?php echo esc_url( cffdr_download_url( $archive_key ) ); ?>">Download</a>
+										<?php if ( 'html' === $archive_file['ext'] ) : ?>
+											<a class="button button-small" href="<?php echo esc_url( cffdr_download_url( $archive_key, true ) ); ?>" target="_blank" rel="noopener">Open in new tab</a>
+										<?php endif; ?>
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				<?php endforeach; ?>
+			<?php endif; ?>
+
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="cffdr_archive_create">
+				<?php wp_nonce_field( 'cffdr_archive_create' ); ?>
+				<input type="hidden" name="cffdr_archive_year" value="<?php echo esc_attr( $next_archive_year ); ?>">
+				<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:14px 0 0;">
+					<button type="submit" class="button button-primary" style="flex:0 0 auto;">Generate New Archive</button>
+					<p class="cffcr-muted" style="margin:0;flex:1 1 260px;">Press the button to generate a new Archive record for each year when you are ready to save the existing entry.</p>
+				</div>
+			</form>
+		</div>
 	</div>
 
 	<style>
@@ -5306,6 +5468,49 @@ add_action(
 );
 
 add_action(
+	'admin_post_cffdr_archive_create',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'You do not have permission to do that.' );
+		}
+		check_admin_referer( 'cffdr_archive_create' );
+
+		$year          = isset( $_POST['cffdr_archive_year'] ) ? sanitize_text_field( wp_unslash( $_POST['cffdr_archive_year'] ) ) : '';
+		$year          = cffdr_archive_year( $year );
+		$exists_before = in_array( $year, cffdr_archive_years(), true );
+		$result        = cffdr_generate( $year );
+		$exists_after  = in_array( $year, cffdr_archive_years(), true );
+
+		if ( is_wp_error( $result ) ) {
+			$notice = array(
+				'type'    => 'error',
+				'message' => $year . ' archive not created: ' . $result->get_error_message(),
+			);
+		} elseif ( $exists_after && ! $exists_before ) {
+			$notice = array(
+				'type'    => 'success',
+				'message' => $year . ' archive created. Those files will not be updated by future refreshes.',
+			);
+		} elseif ( $exists_after ) {
+			$notice = array(
+				'type'    => 'success',
+				'message' => $year . ' archive already exists and was left unchanged.',
+			);
+		} else {
+			$notice = array(
+				'type'    => 'error',
+				'message' => $year . ' archive was not created. Press Refresh now first, then try again.',
+			);
+		}
+
+		set_transient( 'cffdr_notice_' . get_current_user_id(), $notice, 120 );
+
+		wp_safe_redirect( admin_url( 'admin.php?page=' . CFFDR_SLUG ) );
+		exit;
+	}
+);
+
+add_action(
 	'admin_post_cffdr_script',
 	static function () {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -5387,15 +5592,15 @@ add_action(
 
 		register_rest_route(
 			'cffdr/v1',
-			'/file/(?P<key>[a-z-]+)',
+			'/file/(?P<key>[a-z0-9-]+)',
 			array(
 				'methods'             => 'GET',
 				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
 				'callback'            => static function ( WP_REST_Request $request ) {
-					$key   = $request->get_param( 'key' );
-					$files = cffdr_files();
+					$key  = $request->get_param( 'key' );
+					$file = cffdr_resolve_file_key( (string) $key );
 
-					if ( ! isset( $files[ $key ] ) || ! is_readable( $files[ $key ]['path'] ) ) {
+					if ( null === $file || ! is_readable( $file['path'] ) ) {
 						return new WP_Error( 'cffdr_missing', 'File not generated yet.', array( 'status' => 404 ) );
 					}
 
