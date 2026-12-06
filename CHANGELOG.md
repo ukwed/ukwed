@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.502 — 2026-12-06
+
+- Award Contenders per-business ZIP labels now read **Individual Finalist Feedback & Scores for {year} (ZIP)** and **Individual Finalist Feedback for {year} (ZIP)**. File names unchanged. Award Contenders module bumped to 1.3.73.
+
 ## v2.4.501 — 2026-12-06
 
 - Award Contenders archives gain a **one-time override per year**: a “Replace {year} archive with current files (one-time override)” button under each year in the Archive box (with confirmation). It regenerates the working files and force-replaces that year’s frozen `YYYY-` copies (removing stale renamed files), records the year in the `cffac_archive_overridden` option so it cannot be repeated for that year, and then freezes again. Award Contenders module bumped to 1.3.72.
