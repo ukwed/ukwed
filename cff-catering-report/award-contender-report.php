@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.48' );
+	define( 'CFFAC_VERSION', '1.3.49' );
 }
 
 /* -------------------------------------------------------------------------
@@ -282,12 +282,106 @@ function cffac_rows( array $entries ): array {
 /* -------------------------------------------------------------------------
  * Files
  * ---------------------------------------------------------------------- */
+function cffac_scores_columns(): array {
+	return array( 'Category', 'Business Name', 'Submitted', 'Business ID', 'Value for Money', 'Quality of Work', 'Communication', 'Friendliness', 'Reliability', 'Total Score', 'Average Score', 'Additional Comments', 'Voter First Name', 'Voter Last Name', 'Voter Email', 'Wedding Date', 'Business Type' );
+}
+
+/**
+ * One row per Form 5 (public voting) entry: the linked Form 4 business,
+ * its five individual Likert scores (fields 15/17/18/20/21), totals and
+ * the free-text comment (field 14), plus voter details.
+ */
+function cffac_score_comment_rows( array $entries ): array {
+	$by_id = array();
+	foreach ( $entries as $entry ) {
+		$by_id[ trim( (string) ( $entry['id'] ?? '' ) ) ] = $entry;
+	}
+
+	$votes = array();
+	if ( class_exists( 'GFAPI' ) ) {
+		$offset = 0;
+		while ( true ) {
+			$page = @GFAPI::get_entries( 5, array(), null, array( 'offset' => $offset, 'page_size' => 200 ) );
+			if ( ! is_array( $page ) || empty( $page ) ) {
+				break;
+			}
+			foreach ( $page as $vote ) {
+				if ( is_array( $vote ) ) {
+					$votes[] = $vote;
+				}
+			}
+			if ( count( $page ) < 200 ) {
+				break;
+			}
+			$offset += 200;
+		}
+	}
+
+	usort(
+		$votes,
+		static function ( $a, $b ) use ( $by_id ) {
+			$biz_a = $by_id[ trim( (string) ( $a['3'] ?? '' ) ) ] ?? array();
+			$biz_b = $by_id[ trim( (string) ( $b['3'] ?? '' ) ) ] ?? array();
+			$cmp   = strcasecmp( cffac_category( $biz_a ), cffac_category( $biz_b ) );
+			if ( 0 !== $cmp ) {
+				return $cmp;
+			}
+			$cmp = strcasecmp( cffac_company_name( $biz_a ), cffac_company_name( $biz_b ) );
+			if ( 0 !== $cmp ) {
+				return $cmp;
+			}
+			return strcmp( (string) ( $a['date_created'] ?? '' ), (string) ( $b['date_created'] ?? '' ) );
+		}
+	);
+
+	$rows = array();
+	foreach ( $votes as $vote ) {
+		$biz_id   = trim( (string) ( $vote['3'] ?? '' ) );
+		$business = $by_id[ $biz_id ] ?? array();
+
+		$scores = array();
+		$total  = 0.0;
+		$count  = 0;
+		foreach ( array( '15', '17', '18', '20', '21' ) as $fid ) {
+			$score    = cffcr_clean( $vote[ $fid ] ?? '' );
+			$scores[] = $score;
+			if ( is_numeric( $score ) ) {
+				$total += (float) $score;
+				$count++;
+			}
+		}
+
+		$rows[] = array(
+			! empty( $business ) ? cffac_category( $business ) : cffcr_clean( $vote['13'] ?? '' ),
+			! empty( $business ) ? strtoupper( cffac_company_name( $business ) ) : '',
+			cffac_stamp( $vote ),
+			$biz_id,
+			$scores[0],
+			$scores[1],
+			$scores[2],
+			$scores[3],
+			$scores[4],
+			$count > 0 ? number_format( $total, 0 ) : '',
+			$count > 0 ? number_format( $total / $count, 4 ) : '',
+			cffcr_clean( $vote['14'] ?? '' ),
+			cffcr_clean( $vote['5'] ?? '' ),
+			cffcr_clean( $vote['11'] ?? '' ),
+			cffcr_clean( $vote['6'] ?? '' ),
+			cffcr_clean( $vote['23'] ?? '' ),
+			cffcr_clean( $vote['13'] ?? '' ),
+		);
+	}
+
+	return $rows;
+}
+
 function cffac_files(): array {
 	$dir = cffac_base_dir();
 	return array(
 		'csv'    => array( 'path' => $dir . '/awards-contender-entries.csv', 'label' => 'Award Contender entries (CSV)', 'mime' => 'text/csv; charset=utf-8', 'ext' => 'csv' ),
 		'xlsx'   => array( 'path' => $dir . '/awards-contender-entries.xlsx', 'label' => 'Award Contender entries (Excel)', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'ext' => 'xlsx' ),
 		'report' => array( 'path' => $dir . '/awards-contender-report.html', 'label' => 'Award Contender report (HTML)', 'mime' => 'text/html; charset=utf-8', 'ext' => 'html' ),
+		'scores-xlsx' => array( 'path' => $dir . '/awards-contender-scores-comments.xlsx', 'label' => 'Individual scores & comments (Excel)', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'ext' => 'xlsx' ),
 	);
 }
 function cffac_archive_year( $year = '' ): string {
@@ -862,6 +956,50 @@ function cffac_generate( string $archive_year = '2026' ) {
 	} catch ( Exception $e ) {
 		return new WP_Error( 'cffac_xlsx_failed', $e->getMessage() );
 	}
+
+	try {
+		$score_columns = array(
+			array( 'header' => 'Category', 'width' => 42 ),
+			array( 'header' => 'Business Name', 'width' => 42 ),
+			array( 'header' => 'Submitted', 'width' => 18 ),
+			array( 'header' => 'Business ID', 'width' => 14 ),
+			array( 'header' => 'Value for Money', 'width' => 16 ),
+			array( 'header' => 'Quality of Work', 'width' => 16 ),
+			array( 'header' => 'Communication', 'width' => 16 ),
+			array( 'header' => 'Friendliness', 'width' => 16 ),
+			array( 'header' => 'Reliability', 'width' => 16 ),
+			array( 'header' => 'Total Score', 'width' => 14 ),
+			array( 'header' => 'Average Score', 'width' => 16 ),
+			array( 'header' => 'Additional Comments', 'width' => 60 ),
+			array( 'header' => 'Voter First Name', 'width' => 20 ),
+			array( 'header' => 'Voter Last Name', 'width' => 20 ),
+			array( 'header' => 'Voter Email', 'width' => 30 ),
+			array( 'header' => 'Wedding Date', 'width' => 16 ),
+			array( 'header' => 'Business Type', 'width' => 26 ),
+		);
+		$score_cells = array();
+		foreach ( cffac_score_comment_rows( $entries ) as $score_row ) {
+			$cells = array();
+			foreach ( $score_row as $i => $cell ) {
+				$cells[] = cffcr_cell( $cell, $i >= 4 && $i <= 10 );
+			}
+			$score_cells[] = $cells;
+		}
+		cffcr_write_xlsx(
+			$files['scores-xlsx']['path'],
+			array(
+				array(
+					'name'    => 'Scores & Comments',
+					'columns' => $score_columns,
+					'rows'    => $score_cells,
+					'filter'  => true,
+				),
+			)
+		);
+	} catch ( Exception $e ) {
+		$warnings[] = 'Scores & comments workbook not written: ' . $e->getMessage();
+	}
+
 	try {
 		cffcr_write_file( $files['report']['path'], cffac_html( $entries ) );
 	} catch ( Exception $e ) {

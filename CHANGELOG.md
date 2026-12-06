@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.478 — 2026-12-06
+
+- Award Contenders gains a separate **Individual scores & comments (Excel)** workbook (`awards-contender-scores-comments.xlsx`): one row per Form 5 voting entry with linked Form 4 Category/Business, the five individual Likert scores (Value for Money, Quality of Work, Communication, Friendliness, Reliability), Total/Average, Additional Comments (field 14), and voter details. It is included in future archive snapshots (and added to an existing year archive on next generation). Award Contenders module bumped to 1.3.49.
+
 ## v2.4.477 — 2026-12-06
 
 - Correct fix for the Wipedown Results link names: they live in WPCode snippet 42122, so a one-time admin-only migration rewrites “wipedown form 4/7” labels inside that snippet to “Wipedown Form 4 - All Nomination Entries” / “Wipedown Form 7 - Supplier Choice Entries”. The earlier submenu/JS overlay attempts (v2.4.475/v2.4.476) are removed. Plugin bumped to 2.4.477.
