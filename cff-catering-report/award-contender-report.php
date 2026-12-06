@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.65' );
+	define( 'CFFAC_VERSION', '1.3.66' );
 }
 
 /* -------------------------------------------------------------------------
@@ -213,6 +213,7 @@ function cffac_norm_biz_id( $biz_id ): string {
 	$aliases = array(
 		'1007' => 'ks photobooths ltd',
 		'891'  => 'the cottage quill co',
+		'1599' => 'charles tyrwhitt',
 	);
 	if ( isset( $aliases[ $biz_id ] ) ) {
 		$entry_id = cffac_entry_id_by_company( $aliases[ $biz_id ] );
