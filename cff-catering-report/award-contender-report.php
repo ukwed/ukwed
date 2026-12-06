@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.51' );
+	define( 'CFFAC_VERSION', '1.3.52' );
 }
 
 /* -------------------------------------------------------------------------
@@ -283,7 +283,7 @@ function cffac_rows( array $entries ): array {
  * Files
  * ---------------------------------------------------------------------- */
 function cffac_scores_columns(): array {
-	return array( 'Category', 'Business Name', 'Submitted', 'Business ID', 'Value for Money', 'Quality of Work', 'Communication', 'Friendliness', 'Reliability', 'Total Score', 'Average Score', 'Additional Comments', 'Voter First Name', 'Voter Last Name', 'Voter Email', 'Wedding Date', 'Business Type' );
+	return array( 'Category', 'Business Name', 'Submitted', 'Value for Money', 'Quality of Work', 'Communication', 'Friendliness', 'Reliability', 'Total Score', 'Average Score', 'Additional Comments', 'Voter First Name', 'Voter Last Name', 'Voter Email', 'Wedding Date', 'Business Type' );
 }
 
 /**
@@ -300,10 +300,57 @@ function cffac_vote_stamp( array $entry ): string {
 	return $ts > 0 ? wp_date( 'd M Y H:i', $ts ) : $dc;
 }
 
+function cffac_vote_score( array $vote, string $fid, $field = null ): string {
+	if ( is_object( $field ) && function_exists( 'gf_survey' ) ) {
+		$survey = gf_survey();
+		if ( is_object( $survey ) && method_exists( $survey, 'get_field_score' ) ) {
+			$score = $survey->get_field_score( $field, $vote );
+			if ( is_numeric( $score ) ) {
+				return trim( (string) $score );
+			}
+			if ( is_scalar( $score ) && '' !== trim( (string) $score ) ) {
+				return cffcr_clean( $score );
+			}
+		}
+	}
+
+	if ( is_object( $field ) && method_exists( $field, 'get_value_export' ) ) {
+		$export = $field->get_value_export( $vote, $fid, true );
+		if ( is_numeric( $export ) ) {
+			return trim( (string) $export );
+		}
+		if ( is_scalar( $export ) && preg_match( '/(\d+(?:\.\d+)?)\s*$/', trim( (string) $export ), $m ) ) {
+			return $m[1];
+		}
+	}
+
+	$raw = $vote[ $fid ] ?? $vote[ $fid . '.1' ] ?? '';
+	if ( is_array( $raw ) ) {
+		$raw = reset( $raw );
+	}
+	$raw = cffcr_clean( $raw );
+	if ( is_numeric( $raw ) ) {
+		return $raw;
+	}
+	if ( preg_match( '/(\d+(?:\.\d+)?)\s*$/', $raw, $m ) ) {
+		return $m[1];
+	}
+	/* Internal Likert codes (glikertcol...) cannot be resolved without the field object. */
+	return ( false !== strpos( $raw, 'glikert' ) ) ? '' : $raw;
+}
+
 function cffac_score_comment_rows( array $entries ): array {
-	$by_id = array();
+	$by_id   = array();
+	$by_name = array();
 	foreach ( $entries as $entry ) {
 		$by_id[ trim( (string) ( $entry['id'] ?? '' ) ) ] = $entry;
+		$by_name[ strtolower( cffac_company_name( $entry ) ) ] = $entry;
+	}
+
+	$biz_field    = class_exists( 'GFAPI' ) ? @GFAPI::get_field( 5, 3 ) : null;
+	$score_fields = array();
+	foreach ( array( '15', '17', '18', '20', '21' ) as $score_fid ) {
+		$score_fields[ $score_fid ] = class_exists( 'GFAPI' ) ? @GFAPI::get_field( 5, (int) $score_fid ) : null;
 	}
 
 	$votes = array();
@@ -348,11 +395,38 @@ function cffac_score_comment_rows( array $entries ): array {
 		$biz_id   = trim( (string) ( $vote['3'] ?? '' ) );
 		$business = $by_id[ $biz_id ] ?? array();
 
+		$choice_label = '';
+		if ( empty( $business ) && is_object( $biz_field ) && method_exists( $biz_field, 'get_value_export' ) ) {
+			$export       = $biz_field->get_value_export( $vote, '3', true );
+			$choice_label = is_scalar( $export ) ? cffcr_clean( $export ) : '';
+		}
+		if ( empty( $business ) && '' !== $choice_label && isset( $by_name[ strtolower( $choice_label ) ] ) ) {
+			$business = $by_name[ strtolower( $choice_label ) ];
+		}
+		if ( empty( $business ) && '' !== $biz_id && isset( $by_name[ strtolower( $biz_id ) ] ) ) {
+			$business      = $by_name[ strtolower( $biz_id ) ];
+			$choice_label  = $biz_id;
+		}
+		if ( empty( $business ) && is_numeric( $biz_id ) && class_exists( 'GFAPI' ) ) {
+			$fetched = @GFAPI::get_entry( (int) $biz_id );
+			if ( is_array( $fetched ) ) {
+				$business = $fetched;
+			}
+		}
+		$company_name = '';
+		if ( ! empty( $business ) ) {
+			$company_name = cffac_company_name( $business );
+		} elseif ( '' !== $choice_label ) {
+			$company_name = $choice_label;
+		} elseif ( '' !== $biz_id && ! is_numeric( $biz_id ) ) {
+			$company_name = $biz_id;
+		}
+
 		$scores = array();
 		$total  = 0.0;
 		$count  = 0;
 		foreach ( array( '15', '17', '18', '20', '21' ) as $fid ) {
-			$score    = cffcr_clean( $vote[ $fid ] ?? '' );
+			$score    = cffac_vote_score( $vote, $fid, $score_fields[ $fid ] ?? null );
 			$scores[] = $score;
 			if ( is_numeric( $score ) ) {
 				$total += (float) $score;
@@ -362,9 +436,8 @@ function cffac_score_comment_rows( array $entries ): array {
 
 		$rows[] = array(
 			! empty( $business ) ? cffac_category( $business ) : cffcr_clean( $vote['13'] ?? '' ),
-			! empty( $business ) ? strtoupper( cffac_company_name( $business ) ) : '',
+			strtoupper( $company_name ),
 			cffac_vote_stamp( $vote ),
-			$biz_id,
 			$scores[0],
 			$scores[1],
 			$scores[2],
@@ -398,7 +471,6 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 		'Category'            => 42,
 		'Business Name'       => 42,
 		'Submitted'           => 18,
-		'Business ID'         => 14,
 		'Value for Money'     => 16,
 		'Quality of Work'     => 16,
 		'Communication'       => 16,
@@ -450,7 +522,7 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 			foreach ( $group['rows'] as $score_row ) {
 				$row_cells = array();
 				foreach ( $score_row as $i => $cell ) {
-					$row_cells[] = cffcr_cell( $cell, $i >= 4 && $i <= 10 );
+					$row_cells[] = cffcr_cell( $cell, $i >= 3 && $i <= 9 );
 				}
 				$cells[] = $row_cells;
 			}
@@ -488,7 +560,7 @@ function cffac_files(): array {
 		'csv'    => array( 'path' => $dir . '/awards-contender-entries.csv', 'label' => 'Award Contender entries (CSV)', 'mime' => 'text/csv; charset=utf-8', 'ext' => 'csv' ),
 		'xlsx'   => array( 'path' => $dir . '/awards-contender-entries.xlsx', 'label' => 'Award Contender entries (Excel)', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'ext' => 'xlsx' ),
 		'report' => array( 'path' => $dir . '/awards-contender-report.html', 'label' => 'Award Contender report (HTML)', 'mime' => 'text/html; charset=utf-8', 'ext' => 'html' ),
-		'scores-xlsx' => array( 'path' => $dir . '/awards-contender-scores-comments.xlsx', 'label' => 'Individual scores & comments (Excel)', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'ext' => 'xlsx' ),
+		'scores-xlsx' => array( 'path' => $dir . '/awards-contender-scores-comments.xlsx', 'label' => 'Business Scores and Feedback (Excel)', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'ext' => 'xlsx' ),
 		'scores-zip' => array( 'path' => $dir . '/awards-contender-scores-comments-by-business.zip', 'label' => 'Individual scores & comments by business (ZIP)', 'mime' => 'application/zip', 'ext' => 'zip' ),
 	);
 }
@@ -1070,7 +1142,6 @@ function cffac_generate( string $archive_year = '2026' ) {
 			array( 'header' => 'Category', 'width' => 42 ),
 			array( 'header' => 'Business Name', 'width' => 42 ),
 			array( 'header' => 'Submitted', 'width' => 18 ),
-			array( 'header' => 'Business ID', 'width' => 14 ),
 			array( 'header' => 'Value for Money', 'width' => 16 ),
 			array( 'header' => 'Quality of Work', 'width' => 16 ),
 			array( 'header' => 'Communication', 'width' => 16 ),
@@ -1089,7 +1160,7 @@ function cffac_generate( string $archive_year = '2026' ) {
 		foreach ( cffac_score_comment_rows( $entries ) as $score_row ) {
 			$cells = array();
 			foreach ( $score_row as $i => $cell ) {
-				$cells[] = cffcr_cell( $cell, $i >= 4 && $i <= 10 );
+				$cells[] = cffcr_cell( $cell, $i >= 3 && $i <= 9 );
 			}
 			$score_cells[] = $cells;
 		}

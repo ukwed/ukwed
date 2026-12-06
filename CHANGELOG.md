@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.481 — 2026-12-06
+
+- Business Scores and Feedback workbook fixes: removed the Business ID column; individual Likert scores are now read via the Survey field score/export APIs (raw entries store internal Likert codes, not numbers); business name resolution falls back to the voted-for choice label, a name match, and a direct Form 4 entry lookup so names are no longer blank for name-valued votes. File renamed in the list to **Business Scores and Feedback (Excel)**. Award Contenders module bumped to 1.3.52.
+
 ## v2.4.480 — 2026-12-06
 
 - Fix fatal error in Award Contenders generation: `cffac_stamp()` was called but does not exist in that module. Added `cffac_vote_stamp()` (formats a Form 5 entry’s submission date) and use it for the scores rows. Award Contenders module bumped to 1.3.51.
