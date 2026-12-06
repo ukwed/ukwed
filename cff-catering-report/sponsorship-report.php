@@ -1270,6 +1270,7 @@ function cffsp_render_page(): void {
 
 		<h2>Archive</h2>
 		<div class="cffcr-card cffcr-archive" style="margin-top:14px;">
+			<p class="cffcr-muted" style="margin:0 0 12px;">Archive folder on this server: <code><?php echo esc_html( cffsp_archive_dir() ); ?></code></p>
 			<?php $archive_years = cffsp_archive_years(); ?>
 			<?php $next_archive_year = cffsp_next_archive_year(); ?>
 
@@ -1589,10 +1590,12 @@ add_action(
 					}
 					return new WP_REST_Response(
 						array(
-							'last'     => get_option( CFFSP_OPT_LAST, array() ),
-							'files'    => $files,
-							'form_id'  => cffsp_form_id(),
-							'excluded' => cffsp_exclude_ids(),
+							'last'        => get_option( CFFSP_OPT_LAST, array() ),
+							'files'       => $files,
+							'form_id'     => cffsp_form_id(),
+							'excluded'    => cffsp_exclude_ids(),
+							'base_dir'    => cffsp_base_dir(),
+							'archive_dir' => cffsp_archive_dir(),
 						),
 						200
 					);

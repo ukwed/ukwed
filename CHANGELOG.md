@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.519 — 2026-12-06
+
+- Sponsors + More now shows the exact server archive folder (“Archive folder on this server: …”) at the top of the Archive box, and the `cffsp/v1/status` endpoint returns `base_dir`/`archive_dir`, so the full FTP path can be found without inspecting `wp_options`. Plugin bumped to 2.4.519.
+
 ## v2.4.518 — 2026-12-06
 
 - Sponsors + More (Additional Info) archives gain the same **one-time override per year** as Award Contenders: a “Replace {year} archive with current files (one-time override)” button under each year in the Archive box (with confirmation). It regenerates and force-replaces that year’s frozen copies (removing stale renamed files), records the year in `cffsp_archive_overridden` so it cannot be repeated, then freezes again. The REST refresh endpoint also accepts `force_archive`/`archive_year` with the same once-only guard. Plugin bumped to 2.4.518.
