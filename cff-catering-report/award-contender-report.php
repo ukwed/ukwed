@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.54' );
+	define( 'CFFAC_VERSION', '1.3.55' );
 }
 
 /* -------------------------------------------------------------------------
@@ -301,19 +301,12 @@ function cffac_vote_stamp( array $entry ): string {
 }
 
 function cffac_vote_score( array $vote, string $fid, $field = null ): string {
-	if ( is_object( $field ) && function_exists( 'gf_survey' ) ) {
-		$survey = gf_survey();
-		if ( is_object( $survey ) && method_exists( $survey, 'get_field_score' ) ) {
-			$score = $survey->get_field_score( $field, $vote );
-			if ( is_numeric( $score ) ) {
-				return trim( (string) $score );
-			}
-			if ( is_scalar( $score ) && '' !== trim( (string) $score ) ) {
-				return cffcr_clean( $score );
-			}
-		}
-	}
-
+	/*
+	 * The voter-facing rating is the choice label (1-10), available via
+	 * get_value_export(..., true). The Survey API score is a weighted points
+	 * value (each question is weighted differently), so only use it as a
+	 * last-resort fallback.
+	 */
 	if ( is_object( $field ) && method_exists( $field, 'get_value_export' ) ) {
 		$export = $field->get_value_export( $vote, $fid, true );
 		if ( is_numeric( $export ) ) {
@@ -332,10 +325,31 @@ function cffac_vote_score( array $vote, string $fid, $field = null ): string {
 	if ( is_numeric( $raw ) ) {
 		return $raw;
 	}
+
+	/* Map internal Likert codes (glikertcol...) back to their choice label. */
+	if ( is_object( $field ) && ! empty( $field->choices ) && is_array( $field->choices ) ) {
+		foreach ( $field->choices as $choice ) {
+			$c_value = is_object( $choice ) ? ( $choice->value ?? '' ) : ( $choice['value'] ?? '' );
+			$c_text  = is_object( $choice ) ? ( $choice->text ?? $choice->label ?? '' ) : ( $choice['text'] ?? $choice['label'] ?? '' );
+			if ( (string) $c_value === $raw && is_numeric( $c_text ) ) {
+				return trim( (string) $c_text );
+			}
+		}
+	}
+
+	if ( is_object( $field ) && function_exists( 'gf_survey' ) ) {
+		$survey = gf_survey();
+		if ( is_object( $survey ) && method_exists( $survey, 'get_field_score' ) ) {
+			$score = $survey->get_field_score( $field, $vote );
+			if ( is_numeric( $score ) ) {
+				return trim( (string) $score );
+			}
+		}
+	}
+
 	if ( preg_match( '/(\d+(?:\.\d+)?)\s*$/', $raw, $m ) ) {
 		return $m[1];
 	}
-	/* Internal Likert codes (glikertcol...) cannot be resolved without the field object. */
 	return ( false !== strpos( $raw, 'glikert' ) ) ? '' : $raw;
 }
 
@@ -1268,75 +1282,6 @@ add_action(
 						return new WP_Error( 'cffac_missing', 'File not generated yet.', array( 'status' => 404 ) );
 					}
 					cffcr_send_file( $file, false );
-				},
-			)
-		);
-
-		/* Temporary diagnostic: sample Form 5 score storage/formats. */
-		register_rest_route(
-			'cffac/v1',
-			'/diag-scores',
-			array(
-				'methods'             => 'GET',
-				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
-				'callback'            => static function () {
-					$out = array(
-						'fields'  => array(),
-						'samples' => array(),
-					);
-
-					$field_ids = array( 3, 13, 15, 17, 18, 20, 21, 14 );
-					$fields    = array();
-					foreach ( $field_ids as $fid ) {
-						$field                 = @GFAPI::get_field( 5, $fid );
-						$fields[ $fid ]        = $field;
-						$info                  = array( 'fid' => $fid );
-						if ( is_object( $field ) ) {
-							$info['type']    = $field->type ?? null;
-							$info['label']   = $field->label ?? null;
-							$info['choices'] = $field->choices ?? null;
-							$info['columns'] = $field->columns ?? null;
-						}
-						$out['fields'][ (string) $fid ] = $info;
-					}
-
-					$entries = @GFAPI::get_entries( 5, array( 'status' => 'active' ), array( 'key' => 'date_created', 'direction' => 'DESC' ), array( 'offset' => 0, 'page_size' => 3 ) );
-					if ( is_array( $entries ) ) {
-						foreach ( $entries as $entry ) {
-							$sample = array(
-								'id'            => $entry['id'] ?? null,
-								'date_created'  => $entry['date_created'] ?? null,
-								'gsurvey_score' => $entry['gsurvey_score'] ?? null,
-								'raw'           => array(),
-								'export_true'   => array(),
-								'export_false'  => array(),
-								'score_api'     => array(),
-								'ours'          => array(),
-							);
-							foreach ( array( 3, 15, 17, 18, 20, 21 ) as $fid ) {
-								foreach ( $entry as $k => $v ) {
-									if ( (string) $k === (string) $fid || 0 === strpos( (string) $k, $fid . '.' ) ) {
-										$sample['raw'][ (string) $k ] = $v;
-									}
-								}
-								$field = $fields[ $fid ] ?? null;
-								if ( is_object( $field ) && method_exists( $field, 'get_value_export' ) ) {
-									$sample['export_true'][ (string) $fid ]  = $field->get_value_export( $entry, (string) $fid, true );
-									$sample['export_false'][ (string) $fid ] = $field->get_value_export( $entry, (string) $fid, false );
-								}
-								if ( is_object( $field ) && function_exists( 'gf_survey' ) ) {
-									$survey = gf_survey();
-									if ( is_object( $survey ) && method_exists( $survey, 'get_field_score' ) ) {
-										$sample['score_api'][ (string) $fid ] = $survey->get_field_score( $field, $entry );
-									}
-								}
-								$sample['ours'][ (string) $fid ] = cffac_vote_score( $entry, (string) $fid, $field );
-							}
-							$out['samples'][] = $sample;
-						}
-					}
-
-					return new WP_REST_Response( $out, 200 );
 				},
 			)
 		);
