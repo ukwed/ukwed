@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.71' );
+	define( 'CFFAC_VERSION', '1.3.72' );
 }
 
 /* -------------------------------------------------------------------------
@@ -804,17 +804,32 @@ function cffac_resolve_file_key( string $key ): ?array {
 	return null;
 }
 
-function cffac_create_archive_snapshot( string $year = '2026' ): int {
+function cffac_create_archive_snapshot( string $year = '2026', bool $force = false ): int {
 	$created = 0;
 	$year    = cffac_archive_year( $year );
 	$dir     = cffac_archive_dir();
+	$targets = array();
 	foreach ( cffac_files() as $file ) {
-		$target = $dir . '/' . $year . '-' . basename( $file['path'] );
-		if ( file_exists( $target ) ) {
+		$target    = $dir . '/' . $year . '-' . basename( $file['path'] );
+		$targets[] = $target;
+		if ( ! $force && file_exists( $target ) ) {
 			continue;
 		}
 		if ( is_readable( $file['path'] ) && @copy( $file['path'], $target ) ) {
 			$created++;
+		}
+	}
+	if ( $force && is_dir( $dir ) ) {
+		$names = scandir( $dir );
+		if ( is_array( $names ) ) {
+			foreach ( $names as $name ) {
+				if ( preg_match( '/^' . preg_quote( $year, '/' ) . '-/', $name ) ) {
+					$path = $dir . '/' . $name;
+					if ( is_file( $path ) && ! in_array( $path, $targets, true ) ) {
+						@unlink( $path );
+					}
+				}
+			}
 		}
 	}
 	return $created;
@@ -1142,7 +1157,7 @@ function cffac_context( array $entries ): array {
 /* -------------------------------------------------------------------------
 * Generation
  * ---------------------------------------------------------------------- */
-function cffac_generate( string $archive_year = '2026' ) {
+function cffac_generate( string $archive_year = '2026', bool $force_archive = false ) {
 	$form_id = cffac_form_id();
 	$entries = cffac_fetch_entries( $form_id );
 	if ( is_wp_error( $entries ) ) {
@@ -1345,7 +1360,7 @@ function cffac_generate( string $archive_year = '2026' ) {
 	} catch ( Exception $e ) {
 		return new WP_Error( 'cffac_html_failed', $e->getMessage() );
 	}
-	cffac_create_archive_snapshot( cffac_archive_year( $archive_year ) );
+	cffac_create_archive_snapshot( cffac_archive_year( $archive_year ), $force_archive );
 	$summary = array(
 		'form_id'  => $form_id,
 		'entries'  => count( $entries ),
@@ -1542,6 +1557,14 @@ function cffac_render_page(): void {
 						<?php endforeach; ?>
 						</tbody>
 					</table>
+					<?php if ( ! in_array( $archive_year, (array) get_option( 'cffac_archive_overridden', array() ), true ) ) : ?>
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('Replace the frozen <?php echo esc_html( $archive_year ); ?> archive with the current files? This one-time override cannot be repeated for <?php echo esc_html( $archive_year ); ?>.');">
+							<input type="hidden" name="action" value="cffac_archive_override">
+							<?php wp_nonce_field( 'cffac_archive_override' ); ?>
+							<input type="hidden" name="cffac_archive_year" value="<?php echo esc_attr( $archive_year ); ?>">
+							<p style="margin:10px 0 0;"><button type="submit" class="button">Replace <?php echo esc_html( $archive_year ); ?> archive with current files (one-time override)</button></p>
+						</form>
+					<?php endif; ?>
 				<?php endforeach; ?>
 			<?php endif; ?>
 
@@ -1633,6 +1656,47 @@ add_action(
 				'type'    => 'error',
 				'message' => $year . ' archive was not created. Press Refresh now first, then try again.',
 			);
+		}
+
+		set_transient( 'cffac_notice_' . get_current_user_id(), $notice, 120 );
+
+		wp_safe_redirect( admin_url( 'admin.php?page=' . CFFAC_SLUG ) );
+		exit;
+	}
+);
+
+add_action(
+	'admin_post_cffac_archive_override',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'You do not have permission to do that.' );
+		}
+		check_admin_referer( 'cffac_archive_override' );
+
+		$year       = isset( $_POST['cffac_archive_year'] ) ? sanitize_text_field( wp_unslash( $_POST['cffac_archive_year'] ) ) : '';
+		$year       = cffac_archive_year( $year );
+		$overridden = (array) get_option( 'cffac_archive_overridden', array() );
+
+		if ( in_array( $year, $overridden, true ) ) {
+			$notice = array(
+				'type'    => 'error',
+				'message' => $year . ' archive has already been replaced by the one-time override and cannot be replaced again.',
+			);
+		} else {
+			$result = cffac_generate( $year, true );
+			if ( is_wp_error( $result ) ) {
+				$notice = array(
+					'type'    => 'error',
+					'message' => $year . ' archive not replaced: ' . $result->get_error_message(),
+				);
+			} else {
+				$overridden[] = $year;
+				update_option( 'cffac_archive_overridden', $overridden, false );
+				$notice = array(
+					'type'    => 'success',
+					'message' => $year . ' archive replaced with the current files (one-time override used). Those files will not be updated by future refreshes.',
+				);
+			}
 		}
 
 		set_transient( 'cffac_notice_' . get_current_user_id(), $notice, 120 );
