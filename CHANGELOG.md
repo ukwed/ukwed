@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.514 — 2026-12-06
+
+- Newsletter (ID 1) Excel export now always excludes trashed entries: it fetches with `status => active` criteria and additionally filters out any entry whose status is `trash`, regardless of the Excluded entry IDs setting. Plugin bumped to 2.4.514.
+
 ## v2.4.513 — 2026-12-06
 
 - ID 10 Excel renamed to the plural **Accommodation Bookings (Excel)**, file `accommodation-bookings.xlsx`, worksheet “Accommodation Bookings”. Plugin bumped to 2.4.513.

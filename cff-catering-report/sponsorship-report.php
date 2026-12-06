@@ -33,7 +33,7 @@ function cffsp_base_dir(): string {
  * Gravity Forms data source
  * ---------------------------------------------------------------------- */
 
-function cffsp_fetch_entries( ?int $form_id = null ) {
+function cffsp_fetch_entries( ?int $form_id = null, bool $active_only = false ) {
 	$form_id = $form_id ?: cffsp_form_id();
 
 	if ( ! class_exists( 'GFAPI' ) ) {
@@ -43,7 +43,7 @@ function cffsp_fetch_entries( ?int $form_id = null ) {
 	$all    = array();
 	$offset = 0;
 	while ( true ) {
-		$page = @GFAPI::get_entries( $form_id, array(), null, array( 'offset' => $offset, 'page_size' => 100 ) );
+		$page = @GFAPI::get_entries( $form_id, $active_only ? array( 'status' => 'active' ) : array(), null, array( 'offset' => $offset, 'page_size' => 100 ) );
 		if ( is_wp_error( $page ) || ! is_array( $page ) || empty( $page ) ) {
 			break;
 		}
@@ -977,10 +977,21 @@ function cffsp_generate( string $archive_year = '2026' ) {
 	);
 	foreach ( $extra_forms as $extra_form_id => $extra_form ) {
 		try {
-			$extra_entries = cffsp_fetch_entries( $extra_form_id );
+			$extra_entries = cffsp_fetch_entries( $extra_form_id, 1 === $extra_form_id );
 			if ( is_wp_error( $extra_entries ) ) {
 				$warnings[] = 'Form ' . $extra_form_id . ' Excel workbook not written: ' . $extra_entries->get_error_message();
 				continue;
+			}
+			if ( 1 === $extra_form_id ) {
+				// Newsletter export always excludes trashed entries.
+				$extra_entries = array_values(
+					array_filter(
+						$extra_entries,
+						static function ( $entry ) {
+							return 'trash' !== strtolower( (string) ( $entry['status'] ?? '' ) );
+						}
+					)
+				);
 			}
 			cffcr_write_xlsx(
 				$files[ $extra_form['key'] ]['path'],
