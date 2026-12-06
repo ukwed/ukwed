@@ -484,12 +484,117 @@ function cffsp_files(): array {
 	);
 }
 
-function cffsp_stream( string $key, bool $inline = false ): void {
+function cffsp_archive_year( $year = '' ): string {
+	$year = preg_replace( '/[^0-9]/', '', (string) $year );
+	return ( 4 === strlen( $year ) ) ? $year : '2026';
+}
+
+function cffsp_archive_dir(): string {
+	$dir = cffsp_base_dir() . '/archive-sponsorship-report';
+	if ( ! is_dir( $dir ) ) {
+		wp_mkdir_p( $dir );
+	}
+	if ( is_dir( $dir ) && ! file_exists( $dir . '/index.php' ) ) {
+		@file_put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n" );
+	}
+	return $dir;
+}
+
+/**
+ * Frozen YYYY- copies of the sponsorship files. Existing snapshots are
+ * never overwritten, so archived files stay fixed at first capture.
+ *
+ * @return array<string, array{path:string,label:string,mime:string,ext:string}>
+ */
+function cffsp_archive_files( string $year = '2026' ): array {
+	$out  = array();
+	$year = cffsp_archive_year( $year );
+	$dir  = cffsp_archive_dir();
+	foreach ( cffsp_files() as $key => $file ) {
+		$out[ $year . '-' . $key ] = array(
+			'path'  => $dir . '/' . $year . '-' . basename( $file['path'] ),
+			'label' => $file['label'],
+			'mime'  => $file['mime'],
+			'ext'   => $file['ext'],
+		);
+	}
+	return $out;
+}
+
+/**
+ * @return array<int,string>
+ */
+function cffsp_archive_years(): array {
+	$dir   = cffsp_archive_dir();
+	$years = array();
+	if ( is_dir( $dir ) ) {
+		$names = scandir( $dir );
+		if ( is_array( $names ) ) {
+			foreach ( $names as $name ) {
+				if ( preg_match( '/^(\d{4})-/', $name, $m ) ) {
+					$years[] = $m[1];
+				}
+			}
+		}
+	}
+	$years = array_values( array_unique( $years ) );
+	sort( $years, SORT_STRING );
+	return $years;
+}
+
+function cffsp_next_archive_year(): string {
+	$years = cffsp_archive_years();
+	if ( empty( $years ) ) {
+		return cffsp_archive_year( function_exists( 'current_time' ) ? current_time( 'Y' ) : date( 'Y' ) );
+	}
+	return cffsp_archive_year( (string) ( max( array_map( 'intval', $years ) ) + 1 ) );
+}
+
+/**
+ * @return array{path:string,label:string,mime:string,ext:string}|null
+ */
+function cffsp_resolve_file_key( string $key ): ?array {
 	$files = cffsp_files();
-	if ( ! isset( $files[ $key ] ) ) {
+	if ( isset( $files[ $key ] ) ) {
+		return $files[ $key ];
+	}
+	if ( preg_match( '/^(\d{4})-(.+)$/', $key, $m ) ) {
+		$base_key = $m[2];
+		if ( isset( $files[ $base_key ] ) ) {
+			$year = cffsp_archive_year( $m[1] );
+			return array(
+				'path'  => cffsp_archive_dir() . '/' . $year . '-' . basename( $files[ $base_key ]['path'] ),
+				'label' => $files[ $base_key ]['label'],
+				'mime'  => $files[ $base_key ]['mime'],
+				'ext'   => $files[ $base_key ]['ext'],
+			);
+		}
+	}
+	return null;
+}
+
+function cffsp_create_archive_snapshot( string $year = '2026' ): int {
+	$created = 0;
+	$year    = cffsp_archive_year( $year );
+	$dir     = cffsp_archive_dir();
+	foreach ( cffsp_files() as $file ) {
+		$target = $dir . '/' . $year . '-' . basename( $file['path'] );
+		if ( file_exists( $target ) ) {
+			continue;
+		}
+		if ( is_readable( $file['path'] ) && @copy( $file['path'], $target ) ) {
+			$created++;
+		}
+	}
+	return $created;
+}
+
+function cffsp_stream( string $key, bool $inline = false ): void {
+	$file = cffsp_resolve_file_key( $key );
+	if ( null === $file ) {
 		wp_die( 'Unknown file.', 'Sponsorship Report', array( 'response' => 404 ) );
 	}
-	cffcr_send_file( $files[ $key ], $inline );
+	cffcr_send_file( $file, $inline );
 }
 
 /* -------------------------------------------------------------------------
@@ -645,7 +750,7 @@ function cffsp_html( array $ctx, array $changed ): string {
  * Generate
  * ---------------------------------------------------------------------- */
 
-function cffsp_generate() {
+function cffsp_generate( string $archive_year = '2026' ) {
 	$form_id = cffsp_form_id();
 	$entries = cffsp_fetch_entries( $form_id );
 	if ( is_wp_error( $entries ) ) {
@@ -753,6 +858,8 @@ function cffsp_generate() {
 	} catch ( Exception $e ) {
 		return new WP_Error( 'cffsp_write_failed', $e->getMessage() );
 	}
+
+	cffsp_create_archive_snapshot( cffsp_archive_year( $archive_year ) );
 
 	update_option(
 		CFFSP_OPT_STATE,
@@ -973,6 +1080,61 @@ function cffsp_render_page(): void {
 			<?php wp_nonce_field( 'cffsp_reset' ); ?>
 			<button type="submit" class="button">Clear baseline</button>
 		</form>
+
+		<h2>Archive</h2>
+		<div class="cffcr-card cffcr-archive" style="margin-top:14px;">
+			<?php $archive_years = cffsp_archive_years(); ?>
+			<?php $next_archive_year = cffsp_next_archive_year(); ?>
+
+			<?php if ( empty( $archive_years ) ) : ?>
+				<p class="cffcr-muted" style="margin-bottom:12px;">No archived reports yet. Use the button below to create the <?php echo esc_html( $next_archive_year ); ?> archive.</p>
+			<?php else : ?>
+				<?php $archive_first = true; ?>
+				<?php foreach ( $archive_years as $archive_year ) : ?>
+					<?php $archive_files = cffsp_archive_files( $archive_year ); ?>
+					<h3 style="margin:<?php echo $archive_first ? '0' : '18px'; ?> 0 6px;font-size:13px;"><?php echo esc_html( $archive_year ); ?> Archive Information</h3>
+					<?php $archive_first = false; ?>
+					<p class="cffcr-muted">Frozen copies of the files above, saved in the archive folder. They are not updated by future refreshes.</p>
+					<table class="widefat striped cffcr-files" style="margin-top:8px;">
+						<tbody>
+						<?php foreach ( $archive_files as $archive_key => $archive_file ) : ?>
+							<?php
+							$archive_exists = is_readable( $archive_file['path'] );
+							$archive_when   = $archive_exists ? wp_date( 'j M Y, H:i', filemtime( $archive_file['path'] ) ) : '';
+							$archive_size   = $archive_exists ? size_format( filesize( $archive_file['path'] ) ) : '';
+							?>
+							<tr>
+								<td>
+									<strong><?php echo esc_html( $archive_file['label'] ); ?></strong><br>
+									<code><?php echo esc_html( basename( $archive_file['path'] ) ); ?></code>
+								</td>
+								<td><?php echo $archive_exists ? esc_html( $archive_when ) : '<span class="cffcr-muted">not archived yet</span>'; ?></td>
+								<td><?php echo esc_html( $archive_size ); ?></td>
+								<td>
+									<?php if ( $archive_exists ) : ?>
+										<a class="button button-small" href="<?php echo esc_url( cffsp_download_url( $archive_key ) ); ?>">Download</a>
+										<?php if ( 'html' === $archive_file['ext'] ) : ?>
+											<a class="button button-small" href="<?php echo esc_url( cffsp_download_url( $archive_key, true ) ); ?>" target="_blank" rel="noopener">Open in new tab</a>
+										<?php endif; ?>
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				<?php endforeach; ?>
+			<?php endif; ?>
+
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="cffsp_archive_create">
+				<?php wp_nonce_field( 'cffsp_archive_create' ); ?>
+				<input type="hidden" name="cffsp_archive_year" value="<?php echo esc_attr( $next_archive_year ); ?>">
+				<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:14px 0 0;">
+					<button type="submit" class="button button-primary" style="flex:0 0 auto;">Generate New Archive</button>
+					<p class="cffcr-muted" style="margin:0;flex:1 1 260px;">Press the button to generate a new Archive record for each year when you are ready to save the existing entry.</p>
+				</div>
+			</form>
+		</div>
 	</div>
 
 	<style>
@@ -1081,6 +1243,49 @@ add_action(
 	}
 );
 
+add_action(
+	'admin_post_cffsp_archive_create',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'You do not have permission to do that.' );
+		}
+		check_admin_referer( 'cffsp_archive_create' );
+
+		$year          = isset( $_POST['cffsp_archive_year'] ) ? sanitize_text_field( wp_unslash( $_POST['cffsp_archive_year'] ) ) : '';
+		$year          = cffsp_archive_year( $year );
+		$exists_before = in_array( $year, cffsp_archive_years(), true );
+		$result        = cffsp_generate( $year );
+		$exists_after  = in_array( $year, cffsp_archive_years(), true );
+
+		if ( is_wp_error( $result ) ) {
+			$notice = array(
+				'type'    => 'error',
+				'message' => $year . ' archive not created: ' . $result->get_error_message(),
+			);
+		} elseif ( $exists_after && ! $exists_before ) {
+			$notice = array(
+				'type'    => 'success',
+				'message' => $year . ' archive created. Those files will not be updated by future refreshes.',
+			);
+		} elseif ( $exists_after ) {
+			$notice = array(
+				'type'    => 'success',
+				'message' => $year . ' archive already exists and was left unchanged.',
+			);
+		} else {
+			$notice = array(
+				'type'    => 'error',
+				'message' => $year . ' archive was not created. Press Refresh now first, then try again.',
+			);
+		}
+
+		set_transient( 'cffsp_notice_' . get_current_user_id(), $notice, 120 );
+
+		wp_safe_redirect( admin_url( 'admin.php?page=' . CFFSP_SLUG ) );
+		exit;
+	}
+);
+
 /* -------------------------------------------------------------------------
  * REST
  * ---------------------------------------------------------------------- */
@@ -1150,17 +1355,17 @@ add_action(
 
 		register_rest_route(
 			'cffsp/v1',
-			'/file/(?P<key>[a-z-]+)',
+			'/file/(?P<key>[a-z0-9-]+)',
 			array(
 				'methods'             => 'GET',
 				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
 				'callback'            => static function ( WP_REST_Request $request ) {
-					$key   = $request->get_param( 'key' );
-					$files = cffsp_files();
-					if ( ! isset( $files[ $key ] ) || ! is_readable( $files[ $key ]['path'] ) ) {
+					$key  = $request->get_param( 'key' );
+					$file = cffsp_resolve_file_key( (string) $key );
+					if ( null === $file || ! is_readable( $file['path'] ) ) {
 						return new WP_Error( 'cffsp_missing', 'File not generated yet.', array( 'status' => 404 ) );
 					}
-					cffcr_send_file( $files[ $key ], false );
+					cffcr_send_file( $file, false );
 				},
 			)
 		);

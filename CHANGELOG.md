@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.472 — 2026-12-06
+
+- Tickets, Sponsorship and Supplier Choice reports now archive like Catering/Drinks/Contenders: on generation, frozen `YYYY-` copies are saved to their own archive folders (`archive-tickets-report/`, `archive-sponsorship-report/`, `archive-supplier-choice-report/`) and never overwritten. Each admin page gains an Archive box with per-year downloads and a **Generate New Archive** button for the next year. Supplier Choice menu item also moved down two places in the admin menu.
+
 ## v2.4.471 — 2026-12-06
 
 - Drinks Report files now archive like Catering/Contenders: on generation, frozen `YYYY-` copies are saved to `archive-drinks-report/` and never overwritten. The Drinks admin page gains an Archive box (per-year “{YYYY} Archive Information” sections with downloads) and a **Generate New Archive** button that refreshes then freezes the next year (2027, 2028, …). Downloads/REST resolve archived year keys.

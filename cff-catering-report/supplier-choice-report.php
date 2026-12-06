@@ -297,12 +297,117 @@ function cffsc_files(): array {
 	);
 }
 
-function cffsc_stream( string $key, bool $inline = false ): void {
+function cffsc_archive_year( $year = '' ): string {
+	$year = preg_replace( '/[^0-9]/', '', (string) $year );
+	return ( 4 === strlen( $year ) ) ? $year : '2026';
+}
+
+function cffsc_archive_dir(): string {
+	$dir = cffsc_base_dir() . '/archive-supplier-choice-report';
+	if ( ! is_dir( $dir ) ) {
+		wp_mkdir_p( $dir );
+	}
+	if ( is_dir( $dir ) && ! file_exists( $dir . '/index.php' ) ) {
+		@file_put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n" );
+	}
+	return $dir;
+}
+
+/**
+ * Frozen YYYY- copies of the supplier choice files. Existing snapshots are
+ * never overwritten, so archived files stay fixed at first capture.
+ *
+ * @return array<string, array{path:string,label:string,mime:string,ext:string}>
+ */
+function cffsc_archive_files( string $year = '2026' ): array {
+	$out  = array();
+	$year = cffsc_archive_year( $year );
+	$dir  = cffsc_archive_dir();
+	foreach ( cffsc_files() as $key => $file ) {
+		$out[ $year . '-' . $key ] = array(
+			'path'  => $dir . '/' . $year . '-' . basename( $file['path'] ),
+			'label' => $file['label'],
+			'mime'  => $file['mime'],
+			'ext'   => $file['ext'],
+		);
+	}
+	return $out;
+}
+
+/**
+ * @return array<int,string>
+ */
+function cffsc_archive_years(): array {
+	$dir   = cffsc_archive_dir();
+	$years = array();
+	if ( is_dir( $dir ) ) {
+		$names = scandir( $dir );
+		if ( is_array( $names ) ) {
+			foreach ( $names as $name ) {
+				if ( preg_match( '/^(\d{4})-/', $name, $m ) ) {
+					$years[] = $m[1];
+				}
+			}
+		}
+	}
+	$years = array_values( array_unique( $years ) );
+	sort( $years, SORT_STRING );
+	return $years;
+}
+
+function cffsc_next_archive_year(): string {
+	$years = cffsc_archive_years();
+	if ( empty( $years ) ) {
+		return cffsc_archive_year( function_exists( 'current_time' ) ? current_time( 'Y' ) : date( 'Y' ) );
+	}
+	return cffsc_archive_year( (string) ( max( array_map( 'intval', $years ) ) + 1 ) );
+}
+
+/**
+ * @return array{path:string,label:string,mime:string,ext:string}|null
+ */
+function cffsc_resolve_file_key( string $key ): ?array {
 	$files = cffsc_files();
-	if ( ! isset( $files[ $key ] ) ) {
+	if ( isset( $files[ $key ] ) ) {
+		return $files[ $key ];
+	}
+	if ( preg_match( '/^(\d{4})-(.+)$/', $key, $m ) ) {
+		$base_key = $m[2];
+		if ( isset( $files[ $base_key ] ) ) {
+			$year = cffsc_archive_year( $m[1] );
+			return array(
+				'path'  => cffsc_archive_dir() . '/' . $year . '-' . basename( $files[ $base_key ]['path'] ),
+				'label' => $files[ $base_key ]['label'],
+				'mime'  => $files[ $base_key ]['mime'],
+				'ext'   => $files[ $base_key ]['ext'],
+			);
+		}
+	}
+	return null;
+}
+
+function cffsc_create_archive_snapshot( string $year = '2026' ): int {
+	$created = 0;
+	$year    = cffsc_archive_year( $year );
+	$dir     = cffsc_archive_dir();
+	foreach ( cffsc_files() as $file ) {
+		$target = $dir . '/' . $year . '-' . basename( $file['path'] );
+		if ( file_exists( $target ) ) {
+			continue;
+		}
+		if ( is_readable( $file['path'] ) && @copy( $file['path'], $target ) ) {
+			$created++;
+		}
+	}
+	return $created;
+}
+
+function cffsc_stream( string $key, bool $inline = false ): void {
+	$file = cffsc_resolve_file_key( $key );
+	if ( null === $file ) {
 		wp_die( 'Unknown file.', 'Report', array( 'response' => 404 ) );
 	}
-	cffcr_send_file( $files[ $key ], $inline );
+	cffcr_send_file( $file, $inline );
 }
 
 function cffsc_download_url( string $key, bool $inline = false ): string {
@@ -389,7 +494,7 @@ function cffsc_html( array $ctx ): string {
  * Generate
  * ---------------------------------------------------------------------- */
 
-function cffsc_generate() {
+function cffsc_generate( string $archive_year = '2026' ) {
 	$form_id = cffsc_form_id();
 	$entries = cffsc_fetch_entries( $form_id );
 	if ( is_wp_error( $entries ) ) {
@@ -482,6 +587,8 @@ function cffsc_generate() {
 	} catch ( Exception $e ) {
 		return new WP_Error( 'cffsc_write_failed', $e->getMessage() );
 	}
+
+	cffsc_create_archive_snapshot( cffsc_archive_year( $archive_year ) );
 
 	update_option(
 		CFFSC_OPT_STATE,
@@ -581,6 +688,61 @@ function cffsc_render_page(): void {
 			<?php endforeach; ?>
 			</tbody>
 		</table>
+
+		<h2>Archive</h2>
+		<div style="background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:14px 16px;margin:14px 0 26px;">
+			<?php $archive_years = cffsc_archive_years(); ?>
+			<?php $next_archive_year = cffsc_next_archive_year(); ?>
+
+			<?php if ( empty( $archive_years ) ) : ?>
+				<p style="margin-bottom:12px;color:#646970;">No archived reports yet. Use the button below to create the <?php echo esc_html( $next_archive_year ); ?> archive.</p>
+			<?php else : ?>
+				<?php $archive_first = true; ?>
+				<?php foreach ( $archive_years as $archive_year ) : ?>
+					<?php $archive_files = cffsc_archive_files( $archive_year ); ?>
+					<h3 style="margin:<?php echo $archive_first ? '0' : '18px'; ?> 0 6px;font-size:13px;"><?php echo esc_html( $archive_year ); ?> Archive Information</h3>
+					<?php $archive_first = false; ?>
+					<p style="color:#646970;">Frozen copies of the files above, saved in the archive folder. They are not updated by future refreshes.</p>
+					<table class="widefat striped" style="margin-top:8px;">
+						<tbody>
+						<?php foreach ( $archive_files as $archive_key => $archive_file ) : ?>
+							<?php
+							$archive_exists = is_readable( $archive_file['path'] );
+							$archive_when   = $archive_exists ? wp_date( 'd M Y H:i', filemtime( $archive_file['path'] ) ) : '';
+							$archive_size   = $archive_exists ? size_format( filesize( $archive_file['path'] ) ) : '';
+							?>
+							<tr>
+								<td>
+									<strong><?php echo esc_html( $archive_file['label'] ); ?></strong><br>
+									<code><?php echo esc_html( basename( $archive_file['path'] ) ); ?></code>
+								</td>
+								<td><?php echo $archive_exists ? esc_html( $archive_when ) : '<span style="color:#646970;">not archived yet</span>'; ?></td>
+								<td><?php echo $archive_exists ? esc_html( $archive_size ) : ''; ?></td>
+								<td>
+									<?php if ( $archive_exists ) : ?>
+										<a class="button button-small" href="<?php echo cffsc_download_url( $archive_key ); ?>">Download</a>
+										<?php if ( 'html' === $archive_file['ext'] ) : ?>
+											<a class="button button-small" href="<?php echo cffsc_download_url( $archive_key, true ); ?>" target="_blank" rel="noopener">Open in new tab</a>
+										<?php endif; ?>
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				<?php endforeach; ?>
+			<?php endif; ?>
+
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="cffsc_archive_create">
+				<?php wp_nonce_field( 'cffsc_archive_create' ); ?>
+				<input type="hidden" name="cffsc_archive_year" value="<?php echo esc_attr( $next_archive_year ); ?>">
+				<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:14px 0 0;">
+					<button type="submit" class="button button-primary" style="flex:0 0 auto;">Generate New Archive</button>
+					<p style="margin:0;flex:1 1 260px;color:#646970;">Press the button to generate a new Archive record for each year when you are ready to save the existing entry.</p>
+				</div>
+			</form>
+		</div>
 	</div>
 	<?php
 }
@@ -630,6 +792,27 @@ add_action(
 );
 
 add_action(
+	'admin_post_cffsc_archive_create',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Not allowed.' );
+		}
+		check_admin_referer( 'cffsc_archive_create' );
+
+		$year   = isset( $_POST['cffsc_archive_year'] ) ? sanitize_text_field( wp_unslash( $_POST['cffsc_archive_year'] ) ) : '';
+		$year   = cffsc_archive_year( $year );
+		$result = cffsc_generate( $year );
+
+		if ( is_wp_error( $result ) ) {
+			wp_safe_redirect( add_query_arg( array( 'page' => CFFSC_SLUG, 'cffsc_error' => rawurlencode( $year . ' archive not created: ' . $result->get_error_message() ) ), admin_url( 'admin.php' ) ) );
+		} else {
+			wp_safe_redirect( add_query_arg( array( 'page' => CFFSC_SLUG, 'cffsc_done' => 1 ), admin_url( 'admin.php' ) ) );
+		}
+		exit;
+	}
+);
+
+add_action(
 	'admin_menu',
 	static function () {
 		add_menu_page(
@@ -641,4 +824,24 @@ add_action(
 			CFFSC_ICON
 		);
 	}
+);
+
+/*
+ * Move Supplier Choice down two places in the admin menu (applied last,
+ * after the other report ordering filters).
+ */
+add_filter( 'custom_menu_order', '__return_true', 1000 );
+add_filter(
+	'menu_order',
+	static function ( $order ) {
+		if ( ! in_array( CFFSC_SLUG, $order, true ) ) {
+			return $order;
+		}
+		$at    = (int) array_search( CFFSC_SLUG, $order, true );
+		$order = array_values( array_diff( $order, array( CFFSC_SLUG ) ) );
+		$new   = min( $at + 2, count( $order ) );
+		array_splice( $order, $new, 0, array( CFFSC_SLUG ) );
+		return $order;
+	},
+	1000
 );
