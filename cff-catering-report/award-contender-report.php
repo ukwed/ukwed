@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.58' );
+	define( 'CFFAC_VERSION', '1.3.59' );
 }
 
 /* -------------------------------------------------------------------------
@@ -590,7 +590,7 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 			foreach ( $group['rows'] as $score_row ) {
 				$row_cells = array();
 				foreach ( $score_row as $i => $cell ) {
-					$row_cells[] = cffcr_cell( $cell, $i >= 7 && $i <= 12 );
+					$row_cells[] = cffcr_cell( $cell, $i >= 7 && $i <= 12, 12 === $i ? 12 : 0 );
 				}
 				$cells[] = $row_cells;
 			}
@@ -1226,7 +1226,7 @@ function cffac_generate( string $archive_year = '2026' ) {
 		foreach ( cffac_score_comment_rows( $entries ) as $score_row ) {
 			$cells = array();
 			foreach ( $score_row as $i => $cell ) {
-				$cells[] = cffcr_cell( $cell, $i >= 7 && $i <= 12 );
+				$cells[] = cffcr_cell( $cell, $i >= 7 && $i <= 12, 12 === $i ? 12 : 0 );
 			}
 			$score_cells[] = $cells;
 		}

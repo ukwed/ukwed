@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.488 — 2026-12-06
+
+- Business Scores Survey Total Score now displays with three decimal places in Excel: added a `0.000` number-format style (numFmt 165 / cell style 12) and applied it to the Survey Total Score column in the combined workbook and by-business ZIP sheets (previously the numeric value displayed in General format, trimming trailing zeros). Award Contenders module bumped to 1.3.59.
+
 ## v2.4.487 — 2026-12-06
 
 - Business Scores Survey Total Score now formatted to three decimal places (e.g. 69.700) in the combined workbook and by-business ZIP sheets. Award Contenders module bumped to 1.3.58.
