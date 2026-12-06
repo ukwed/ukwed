@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.59' );
+	define( 'CFFAC_VERSION', '1.3.60' );
 }
 
 /* -------------------------------------------------------------------------
@@ -529,9 +529,8 @@ function cffac_score_comment_rows( array $entries ): array {
 }
 
 /**
- * ZIP with one workbook per business, each containing all of that
- * business's individual Form 5 score/comment entries together, grouped
- * into category folders inside the zip.
+ * ZIP with one workbook per business name at the zip root, each containing
+ * all of that business's individual Form 5 score/comment entries together.
  */
 function cffac_write_scores_by_business_zip( array $entries, string $path ): void {
 	if ( ! class_exists( 'ZipArchive' ) ) {
@@ -564,13 +563,12 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 
 	$groups = array();
 	foreach ( cffac_score_comment_rows( $entries ) as $row ) {
-		$key = strtolower( (string) ( $row[1] ?? '' ) ) . '|' . (string) ( $row[0] ?? '' );
+		$company = trim( (string) ( $row[1] ?? '' ) );
+		$key     = strtolower( '' !== $company ? $company : 'Unknown business' );
 		if ( ! isset( $groups[ $key ] ) ) {
 			$groups[ $key ] = array(
-				'category' => (string) ( $row[0] ?? '' ),
-				'company'  => (string) ( $row[1] ?? '' ),
-				'biz_id'   => '',
-				'rows'     => array(),
+				'company' => $company,
+				'rows'    => array(),
 			);
 		}
 		$groups[ $key ]['rows'][] = $row;
@@ -584,8 +582,12 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 		throw new Exception( 'Could not create the scores-by-business zip file.' );
 	}
 
+	$used_names = array();
+	$group_no   = 0;
+
 	try {
 		foreach ( $groups as $group ) {
+			$group_no++;
 			$cells = array();
 			foreach ( $group['rows'] as $score_row ) {
 				$row_cells = array();
@@ -595,7 +597,7 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 				$cells[] = $row_cells;
 			}
 
-			$tmp_path = $tmp_dir . '/' . ( '' !== $group['biz_id'] ? $group['biz_id'] : sanitize_title( $group['company'] ) ) . '.xlsx';
+			$tmp_path = $tmp_dir . '/biz-' . $group_no . '.xlsx';
 			cffcr_write_xlsx(
 				$tmp_path,
 				array(
@@ -608,12 +610,15 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 				)
 			);
 
-			$folder   = sanitize_file_name( '' !== $group['category'] ? $group['category'] : 'Unknown' );
-			$filename = sanitize_file_name( '' !== $group['company'] ? $group['company'] : 'Unknown business' );
-			if ( '' !== $group['biz_id'] ) {
-				$filename .= '-' . $group['biz_id'];
+			$filename  = sanitize_file_name( '' !== $group['company'] ? $group['company'] : 'Unknown business' );
+			$entry_name = $filename . '.xlsx';
+			$suffix     = 2;
+			while ( isset( $used_names[ $entry_name ] ) ) {
+				$entry_name = $filename . '-' . $suffix . '.xlsx';
+				$suffix++;
 			}
-			$zip->addFile( $tmp_path, $folder . '/' . $filename . '.xlsx' );
+			$used_names[ $entry_name ] = true;
+			$zip->addFile( $tmp_path, $entry_name );
 			@unlink( $tmp_path );
 		}
 	} finally {
