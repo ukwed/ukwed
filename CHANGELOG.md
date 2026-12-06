@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.479 — 2026-12-06
+
+- Award Contenders gains a **by-business ZIP** download (`awards-contender-scores-comments-by-business.zip`): one workbook per business inside category folders, each containing all of that business's individual Form 5 entries (scores + comments) together. Included in archive snapshots going forward. Award Contenders module bumped to 1.3.50.
+
 ## v2.4.478 — 2026-12-06
 
 - Award Contenders gains a separate **Individual scores & comments (Excel)** workbook (`awards-contender-scores-comments.xlsx`): one row per Form 5 voting entry with linked Form 4 Category/Business, the five individual Likert scores (Value for Money, Quality of Work, Communication, Friendliness, Reliability), Total/Average, Additional Comments (field 14), and voter details. It is included in future archive snapshots (and added to an existing year archive on next generation). Award Contenders module bumped to 1.3.49.
