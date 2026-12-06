@@ -465,7 +465,7 @@ function cffsp_files(): array {
 		),
 		'report'      => array(
 			'path'  => $dir . '/awards-sponsorship-report.html',
-			'label' => 'Additional Info Report (HTML)',
+			'label' => 'Sponsorship Report (HTML)',
 			'mime'  => 'text/html; charset=utf-8',
 			'ext'   => 'html',
 		),

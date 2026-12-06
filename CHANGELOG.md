@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.508 — 2026-12-06
+
+- Additional Info Report’s HTML file label renamed back to **Sponsorship Report (HTML)**. Menu/page heading remain Additional Info Report. Plugin bumped to 2.4.508.
+
 ## v2.4.507 — 2026-12-06
 
 - Renamed Sponsorship Report to **Additional Info Report** (admin menu item, page heading, HTML file label/section heading, error title and empty-state text). The report still contains the sponsorship orders/files exactly as before; internal slug, file names and archive folder (`archive-sponsorship-report`) unchanged.
