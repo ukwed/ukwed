@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.62' );
+	define( 'CFFAC_VERSION', '1.3.63' );
 }
 
 /* -------------------------------------------------------------------------
@@ -474,9 +474,15 @@ function cffac_score_comment_rows( array $entries ): array {
 
 	usort(
 		$votes,
-		static function ( $a, $b ) use ( $by_id ) {
-			$biz_a = $by_id[ trim( (string) ( $a['3'] ?? '' ) ) ] ?? array();
-			$biz_b = $by_id[ trim( (string) ( $b['3'] ?? '' ) ) ] ?? array();
+		static function ( $a, $b ) use ( $by_id, $by_name ) {
+			$biz_a = $by_id[ cffac_norm_biz_id( trim( (string) ( $a['3'] ?? '' ) ) ) ] ?? array();
+			$biz_b = $by_id[ cffac_norm_biz_id( trim( (string) ( $b['3'] ?? '' ) ) ) ] ?? array();
+			if ( empty( $biz_a ) && isset( $by_name[ strtolower( trim( (string) ( $a['3'] ?? '' ) ) ) ] ) ) {
+				$biz_a = $by_name[ strtolower( trim( (string) ( $a['3'] ?? '' ) ) ) ];
+			}
+			if ( empty( $biz_b ) && isset( $by_name[ strtolower( trim( (string) ( $b['3'] ?? '' ) ) ) ] ) ) {
+				$biz_b = $by_name[ strtolower( trim( (string) ( $b['3'] ?? '' ) ) ) ];
+			}
 			$cmp   = strcasecmp( cffcr_clean( $a['13'] ?? '' ), cffcr_clean( $b['13'] ?? '' ) );
 			if ( 0 !== $cmp ) {
 				return $cmp;
