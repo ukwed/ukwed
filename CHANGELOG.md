@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.485 — 2026-12-06
+
+- Business Scores and Feedback: removed the Average Score column; the total column is now **Survey Total Score**, populated from each Form 5 entry’s `gsurvey_score` value (falling back to the sum of the five ratings). Award Contenders module bumped to 1.3.56.
+
 ## v2.4.484 — 2026-12-06
 
 - Fix Business Scores values: individual Likert answers now use the exported choice label (the voter’s 1–10 rating) instead of the Survey weighted-points score (each question is weighted differently, e.g. Communication ×2). Totals/Averages are recomputed from the five rating labels. Temporary diagnostic endpoint removed. Award Contenders module bumped to 1.3.55.

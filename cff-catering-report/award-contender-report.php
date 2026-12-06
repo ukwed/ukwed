@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.55' );
+	define( 'CFFAC_VERSION', '1.3.56' );
 }
 
 /* -------------------------------------------------------------------------
@@ -283,7 +283,7 @@ function cffac_rows( array $entries ): array {
  * Files
  * ---------------------------------------------------------------------- */
 function cffac_scores_columns(): array {
-	return array( 'Business Type', 'Business to Vote For', 'First Name', 'Last Name', 'Your Email', 'Wedding Date', 'Submitted', 'Value for Money', 'Quality of Work', 'Communication', 'Friendliness', 'Reliability', 'Total Score', 'Average Score', 'Additional Comments' );
+	return array( 'Business Type', 'Business to Vote For', 'First Name', 'Last Name', 'Your Email', 'Wedding Date', 'Submitted', 'Value for Money', 'Quality of Work', 'Communication', 'Friendliness', 'Reliability', 'Survey Total Score', 'Additional Comments' );
 }
 
 /**
@@ -461,8 +461,7 @@ function cffac_score_comment_rows( array $entries ): array {
 			$scores[2],
 			$scores[3],
 			$scores[4],
-			$count > 0 ? number_format( $total, 0 ) : '',
-			$count > 0 ? number_format( $total / $count, 4 ) : '',
+			is_numeric( $vote['gsurvey_score'] ?? '' ) ? rtrim( rtrim( number_format( (float) $vote['gsurvey_score'], 1 ), '0' ), '.' ) : ( $count > 0 ? number_format( $total, 0 ) : '' ),
 			cffcr_clean( $vote['14'] ?? '' ),
 		);
 	}
@@ -492,8 +491,7 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 		'Communication'       => 16,
 		'Friendliness'        => 16,
 		'Reliability'         => 16,
-		'Total Score'         => 14,
-		'Average Score'       => 16,
+		'Survey Total Score'  => 16,
 		'Additional Comments' => 60,
 		'Wedding Date'        => 16,
 	);
@@ -533,7 +531,7 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 			foreach ( $group['rows'] as $score_row ) {
 				$row_cells = array();
 				foreach ( $score_row as $i => $cell ) {
-					$row_cells[] = cffcr_cell( $cell, $i >= 7 && $i <= 13 );
+					$row_cells[] = cffcr_cell( $cell, $i >= 7 && $i <= 12 );
 				}
 				$cells[] = $row_cells;
 			}
@@ -1162,15 +1160,14 @@ function cffac_generate( string $archive_year = '2026' ) {
 			array( 'header' => 'Communication', 'width' => 16 ),
 			array( 'header' => 'Friendliness', 'width' => 16 ),
 			array( 'header' => 'Reliability', 'width' => 16 ),
-			array( 'header' => 'Total Score', 'width' => 14 ),
-			array( 'header' => 'Average Score', 'width' => 16 ),
+			array( 'header' => 'Survey Total Score', 'width' => 16 ),
 			array( 'header' => 'Additional Comments', 'width' => 60 ),
 		);
 		$score_cells = array();
 		foreach ( cffac_score_comment_rows( $entries ) as $score_row ) {
 			$cells = array();
 			foreach ( $score_row as $i => $cell ) {
-				$cells[] = cffcr_cell( $cell, $i >= 7 && $i <= 13 );
+				$cells[] = cffcr_cell( $cell, $i >= 7 && $i <= 12 );
 			}
 			$score_cells[] = $cells;
 		}
