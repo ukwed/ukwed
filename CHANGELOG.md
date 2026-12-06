@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.500 — 2026-12-06
+
+- Restored the by-business ZIP with scores, renamed dynamically to **Finalist Feedback & Scores for {year} (ZIP)** (file `finalist-feedback-and-scores-for-{year}.zip`, e.g. 2026 this year), alongside Finalist Feedback for {year} (no scores). Combined Excel file renamed in the list to **Finalist Score and Feedback (Excel)**. Award Contenders module bumped to 1.3.71.
+
 ## v2.4.499 — 2026-12-06
 
 - Removed the “Individual scores & comments by business (ZIP)” download from the Award Contenders dashboard (Files list and generation). The Finalist Feedback ZIP (no scores) and the combined Business Scores workbook remain. Award Contenders module bumped to 1.3.70.

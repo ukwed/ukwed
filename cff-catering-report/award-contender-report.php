@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.70' );
+	define( 'CFFAC_VERSION', '1.3.71' );
 }
 
 /* -------------------------------------------------------------------------
@@ -710,7 +710,8 @@ function cffac_files(): array {
 		'csv'    => array( 'path' => $dir . '/awards-contender-entries.csv', 'label' => 'Award Contender entries (CSV)', 'mime' => 'text/csv; charset=utf-8', 'ext' => 'csv' ),
 		'xlsx'   => array( 'path' => $dir . '/awards-contender-entries.xlsx', 'label' => 'Award Contender entries (Excel)', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'ext' => 'xlsx' ),
 		'report' => array( 'path' => $dir . '/awards-contender-report.html', 'label' => 'Award Contender report (HTML)', 'mime' => 'text/html; charset=utf-8', 'ext' => 'html' ),
-		'scores-xlsx' => array( 'path' => $dir . '/awards-contender-scores-comments.xlsx', 'label' => 'Business Scores and Feedback (Excel)', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'ext' => 'xlsx' ),
+		'scores-xlsx' => array( 'path' => $dir . '/awards-contender-scores-comments.xlsx', 'label' => 'Finalist Score and Feedback (Excel)', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'ext' => 'xlsx' ),
+		'scores-zip' => array( 'path' => $dir . '/finalist-feedback-and-scores-for-' . $feedback_year . '.zip', 'label' => 'Finalist Feedback & Scores for ' . $feedback_year . ' (ZIP)', 'mime' => 'application/zip', 'ext' => 'zip' ),
 		'feedback-zip' => array( 'path' => $dir . '/finalist-feedback-for-' . $feedback_year . '.zip', 'label' => 'Finalist Feedback for ' . $feedback_year . ' (ZIP)', 'mime' => 'application/zip', 'ext' => 'zip' ),
 	);
 }
@@ -1325,6 +1326,12 @@ function cffac_generate( string $archive_year = '2026' ) {
 		);
 	} catch ( Exception $e ) {
 		$warnings[] = 'Scores & comments workbook not written: ' . $e->getMessage();
+	}
+
+	try {
+		cffac_write_scores_by_business_zip( $entries, $files['scores-zip']['path'] );
+	} catch ( Exception $e ) {
+		$warnings[] = 'Scores by business zip not written: ' . $e->getMessage();
 	}
 
 	try {
