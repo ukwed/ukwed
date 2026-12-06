@@ -482,7 +482,7 @@ function cffsp_files(): array {
 			'ext'   => 'xlsx',
 		),
 		'id-1-xlsx'   => array(
-			'path'  => $dir . '/newsletter-id-1.xlsx',
+			'path'  => $dir . '/newsletter.xlsx',
 			'label' => 'Newsletter (ID 1) (Excel)',
 			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 			'ext'   => 'xlsx',
@@ -494,8 +494,8 @@ function cffsp_files(): array {
 			'ext'   => 'xlsx',
 		),
 		'id-10-xlsx'  => array(
-			'path'  => $dir . '/id-10.xlsx',
-			'label' => 'ID 10 (Excel)',
+			'path'  => $dir . '/2026-awards-accommodation-booking.xlsx',
+			'label' => '2026 Awards Accommodation Booking (ID 10) (Excel)',
 			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 			'ext'   => 'xlsx',
 		),
@@ -971,9 +971,9 @@ function cffsp_generate( string $archive_year = '2026' ) {
 	}
 
 	$extra_forms = array(
-		1  => array( 'key' => 'id-1-xlsx', 'sheet' => 'Newsletter (ID 1)' ),
+		1  => array( 'key' => 'id-1-xlsx', 'sheet' => 'Newsletter' ),
 		9  => array( 'key' => 'id-9-xlsx', 'sheet' => 'Suppliers Review Survey' ),
-		10 => array( 'key' => 'id-10-xlsx', 'sheet' => 'ID 10' ),
+		10 => array( 'key' => 'id-10-xlsx', 'sheet' => 'Awards Accommodation Booking' ),
 	);
 	foreach ( $extra_forms as $extra_form_id => $extra_form ) {
 		try {

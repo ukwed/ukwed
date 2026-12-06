@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.510 — 2026-12-06
+
+- Form ID 1 Excel file renamed to `newsletter.xlsx` and worksheet to “Newsletter” (label remains **Newsletter (ID 1) (Excel)**). Form ID 10 Excel renamed to **2026 Awards Accommodation Booking (ID 10) (Excel)**, file `2026-awards-accommodation-booking.xlsx`, worksheet “Awards Accommodation Booking” (full name exceeds Excel’s 31-character sheet limit). Plugin bumped to 2.4.510.
+
 ## v2.4.509 — 2026-12-06
 
 - Form ID 9 Excel renamed to **Suppliers Review Survey (ID 9) (Excel)**, file `suppliers-review-survey.xlsx` (was `id-9.xlsx` / “ID 9 (Excel)”); worksheet renamed to “Suppliers Review Survey”. Plugin bumped to 2.4.509.
