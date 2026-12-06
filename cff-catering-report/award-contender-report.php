@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.75' );
+	define( 'CFFAC_VERSION', '1.3.76' );
 }
 
 /* -------------------------------------------------------------------------
@@ -232,12 +232,15 @@ function cffac_vote_count( array $entry ): string {
 		if ( class_exists( 'GFAPI' ) ) {
 			$offset = 0;
 			while ( true ) {
-				$page = @GFAPI::get_entries( 5, array(), null, array( 'offset' => $offset, 'page_size' => 200 ) );
+				$page = @GFAPI::get_entries( 5, array( 'status' => 'active' ), null, array( 'offset' => $offset, 'page_size' => 200 ) );
 				if ( ! is_array( $page ) || empty( $page ) ) {
 					break;
 				}
 				foreach ( $page as $v ) {
 					if ( ! is_array( $v ) ) {
+						continue;
+					}
+					if ( 'trash' === strtolower( (string) ( $v['status'] ?? '' ) ) ) {
 						continue;
 					}
 					$bizId = cffac_norm_biz_id( trim( (string) ( $v['3'] ?? '' ) ) );
@@ -271,10 +274,11 @@ function cffac_survey_total_score( array $entry ): string {
 		if ( class_exists( 'GFAPI' ) ) {
 			$offset = 0;
 			while ( true ) {
-				$page = @GFAPI::get_entries( 5, array(), null, array( 'offset' => $offset, 'page_size' => 200 ) );
+				$page = @GFAPI::get_entries( 5, array( 'status' => 'active' ), null, array( 'offset' => $offset, 'page_size' => 200 ) );
 				if ( ! is_array( $page ) || empty( $page ) ) { break; }
 				foreach ( $page as $v ) {
 					if ( ! is_array( $v ) ) { continue; }
+					if ( 'trash' === strtolower( (string) ( $v['status'] ?? '' ) ) ) { continue; }
 					$bizId = cffac_norm_biz_id( trim( (string) ( $v['3'] ?? '' ) ) );
 					if ( '' === $bizId ) { continue; }
 					$score = $v['gsurvey_score'] ?? ( $v['gsurvey_score'] ?? '' );
@@ -473,12 +477,12 @@ function cffac_score_comment_rows( array $entries ): array {
 	if ( class_exists( 'GFAPI' ) ) {
 		$offset = 0;
 		while ( true ) {
-			$page = @GFAPI::get_entries( 5, array(), null, array( 'offset' => $offset, 'page_size' => 200 ) );
+			$page = @GFAPI::get_entries( 5, array( 'status' => 'active' ), null, array( 'offset' => $offset, 'page_size' => 200 ) );
 			if ( ! is_array( $page ) || empty( $page ) ) {
 				break;
 			}
 			foreach ( $page as $vote ) {
-				if ( is_array( $vote ) ) {
+				if ( is_array( $vote ) && 'trash' !== strtolower( (string) ( $vote['status'] ?? '' ) ) ) {
 					$votes[] = $vote;
 				}
 			}

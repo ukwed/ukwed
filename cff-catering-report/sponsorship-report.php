@@ -33,7 +33,7 @@ function cffsp_base_dir(): string {
  * Gravity Forms data source
  * ---------------------------------------------------------------------- */
 
-function cffsp_fetch_entries( ?int $form_id = null, bool $active_only = false ) {
+function cffsp_fetch_entries( ?int $form_id = null ) {
 	$form_id = $form_id ?: cffsp_form_id();
 
 	if ( ! class_exists( 'GFAPI' ) ) {
@@ -43,7 +43,8 @@ function cffsp_fetch_entries( ?int $form_id = null, bool $active_only = false ) 
 	$all    = array();
 	$offset = 0;
 	while ( true ) {
-		$page = @GFAPI::get_entries( $form_id, $active_only ? array( 'status' => 'active' ) : array(), null, array( 'offset' => $offset, 'page_size' => 100 ) );
+		// Never include trash (or spam) records.
+		$page = @GFAPI::get_entries( $form_id, array( 'status' => 'active' ), null, array( 'offset' => $offset, 'page_size' => 100 ) );
 		if ( is_wp_error( $page ) || ! is_array( $page ) || empty( $page ) ) {
 			break;
 		}
@@ -57,6 +58,15 @@ function cffsp_fetch_entries( ?int $form_id = null, bool $active_only = false ) 
 		}
 		$offset += 100;
 	}
+
+	$all = array_values(
+		array_filter(
+			$all,
+			static function ( $entry ) {
+				return 'trash' !== strtolower( (string) ( $entry['status'] ?? '' ) );
+			}
+		)
+	);
 
 	if ( empty( $all ) ) {
 		return new WP_Error( 'cffsp_no_entries', 'No entries were returned for form ' . $form_id . '.' );
@@ -1007,21 +1017,10 @@ function cffsp_generate( string $archive_year = '2026' ) {
 	);
 	foreach ( $extra_forms as $extra_form_id => $extra_form ) {
 		try {
-			$extra_entries = cffsp_fetch_entries( $extra_form_id, 1 === $extra_form_id );
+			$extra_entries = cffsp_fetch_entries( $extra_form_id );
 			if ( is_wp_error( $extra_entries ) ) {
 				$warnings[] = 'Form ' . $extra_form_id . ' Excel workbook not written: ' . $extra_entries->get_error_message();
 				continue;
-			}
-			if ( 1 === $extra_form_id ) {
-				// Newsletter export always excludes trashed entries.
-				$extra_entries = array_values(
-					array_filter(
-						$extra_entries,
-						static function ( $entry ) {
-							return 'trash' !== strtolower( (string) ( $entry['status'] ?? '' ) );
-						}
-					)
-				);
 			}
 			cffcr_write_xlsx(
 				$files[ $extra_form['key'] ]['path'],

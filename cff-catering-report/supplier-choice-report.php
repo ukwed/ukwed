@@ -47,7 +47,8 @@ function cffsc_fetch_entries( ?int $form_id = null ) {
 	$all    = array();
 	$offset = 0;
 	while ( true ) {
-		$page = @GFAPI::get_entries( $form_id, array(), null, array( 'offset' => $offset, 'page_size' => 100 ) );
+		// Never include trash (or spam) records.
+		$page = @GFAPI::get_entries( $form_id, array( 'status' => 'active' ), null, array( 'offset' => $offset, 'page_size' => 100 ) );
 		if ( is_wp_error( $page ) || ! is_array( $page ) || empty( $page ) ) {
 			break;
 		}
@@ -61,6 +62,15 @@ function cffsc_fetch_entries( ?int $form_id = null ) {
 		}
 		$offset += 100;
 	}
+
+	$all = array_values(
+		array_filter(
+			$all,
+			static function ( $entry ) {
+				return 'trash' !== strtolower( (string) ( $entry['status'] ?? '' ) );
+			}
+		)
+	);
 
 	if ( empty( $all ) ) {
 		return new WP_Error( 'cffsc_no_entries', 'No entries were returned for form ' . $form_id . '.' );
