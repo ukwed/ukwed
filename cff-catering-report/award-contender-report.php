@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.52' );
+	define( 'CFFAC_VERSION', '1.3.53' );
 }
 
 /* -------------------------------------------------------------------------
@@ -283,7 +283,7 @@ function cffac_rows( array $entries ): array {
  * Files
  * ---------------------------------------------------------------------- */
 function cffac_scores_columns(): array {
-	return array( 'Category', 'Business Name', 'Submitted', 'Value for Money', 'Quality of Work', 'Communication', 'Friendliness', 'Reliability', 'Total Score', 'Average Score', 'Additional Comments', 'Voter First Name', 'Voter Last Name', 'Voter Email', 'Wedding Date', 'Business Type' );
+	return array( 'Business Type', 'Business to Vote For', 'First Name', 'Last Name', 'Your Email', 'Wedding Date', 'Submitted', 'Value for Money', 'Quality of Work', 'Communication', 'Friendliness', 'Reliability', 'Total Score', 'Average Score', 'Additional Comments' );
 }
 
 /**
@@ -378,7 +378,7 @@ function cffac_score_comment_rows( array $entries ): array {
 		static function ( $a, $b ) use ( $by_id ) {
 			$biz_a = $by_id[ trim( (string) ( $a['3'] ?? '' ) ) ] ?? array();
 			$biz_b = $by_id[ trim( (string) ( $b['3'] ?? '' ) ) ] ?? array();
-			$cmp   = strcasecmp( cffac_category( $biz_a ), cffac_category( $biz_b ) );
+			$cmp   = strcasecmp( cffcr_clean( $a['13'] ?? '' ), cffcr_clean( $b['13'] ?? '' ) );
 			if ( 0 !== $cmp ) {
 				return $cmp;
 			}
@@ -435,8 +435,12 @@ function cffac_score_comment_rows( array $entries ): array {
 		}
 
 		$rows[] = array(
-			! empty( $business ) ? cffac_category( $business ) : cffcr_clean( $vote['13'] ?? '' ),
+			cffcr_clean( $vote['13'] ?? '' ),
 			strtoupper( $company_name ),
+			cffcr_clean( $vote['5'] ?? '' ),
+			cffcr_clean( $vote['11'] ?? '' ),
+			cffcr_clean( $vote['6'] ?? '' ),
+			cffcr_clean( $vote['23'] ?? '' ),
 			cffac_vote_stamp( $vote ),
 			$scores[0],
 			$scores[1],
@@ -446,11 +450,6 @@ function cffac_score_comment_rows( array $entries ): array {
 			$count > 0 ? number_format( $total, 0 ) : '',
 			$count > 0 ? number_format( $total / $count, 4 ) : '',
 			cffcr_clean( $vote['14'] ?? '' ),
-			cffcr_clean( $vote['5'] ?? '' ),
-			cffcr_clean( $vote['11'] ?? '' ),
-			cffcr_clean( $vote['6'] ?? '' ),
-			cffcr_clean( $vote['23'] ?? '' ),
-			cffcr_clean( $vote['13'] ?? '' ),
 		);
 	}
 
@@ -468,8 +467,11 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 	}
 
 	$widths = array(
-		'Category'            => 42,
-		'Business Name'       => 42,
+		'Business Type'       => 26,
+		'Business to Vote For' => 42,
+		'First Name'          => 20,
+		'Last Name'           => 20,
+		'Your Email'          => 30,
 		'Submitted'           => 18,
 		'Value for Money'     => 16,
 		'Quality of Work'     => 16,
@@ -479,11 +481,7 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 		'Total Score'         => 14,
 		'Average Score'       => 16,
 		'Additional Comments' => 60,
-		'Voter First Name'    => 20,
-		'Voter Last Name'     => 20,
-		'Voter Email'         => 30,
 		'Wedding Date'        => 16,
-		'Business Type'       => 26,
 	);
 	$columns = array();
 	foreach ( cffac_scores_columns() as $header ) {
@@ -495,13 +493,12 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 
 	$groups = array();
 	foreach ( cffac_score_comment_rows( $entries ) as $row ) {
-		$biz_id = trim( (string) ( $row[3] ?? '' ) );
-		$key    = '' !== $biz_id ? $biz_id : (string) ( $row[1] ?? 'Unknown business' );
+		$key = strtolower( (string) ( $row[1] ?? '' ) ) . '|' . (string) ( $row[0] ?? '' );
 		if ( ! isset( $groups[ $key ] ) ) {
 			$groups[ $key ] = array(
 				'category' => (string) ( $row[0] ?? '' ),
 				'company'  => (string) ( $row[1] ?? '' ),
-				'biz_id'   => $biz_id,
+				'biz_id'   => '',
 				'rows'     => array(),
 			);
 		}
@@ -522,7 +519,7 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 			foreach ( $group['rows'] as $score_row ) {
 				$row_cells = array();
 				foreach ( $score_row as $i => $cell ) {
-					$row_cells[] = cffcr_cell( $cell, $i >= 3 && $i <= 9 );
+					$row_cells[] = cffcr_cell( $cell, $i >= 7 && $i <= 13 );
 				}
 				$cells[] = $row_cells;
 			}
@@ -1139,8 +1136,12 @@ function cffac_generate( string $archive_year = '2026' ) {
 
 	try {
 		$score_columns = array(
-			array( 'header' => 'Category', 'width' => 42 ),
-			array( 'header' => 'Business Name', 'width' => 42 ),
+			array( 'header' => 'Business Type', 'width' => 26 ),
+			array( 'header' => 'Business to Vote For', 'width' => 42 ),
+			array( 'header' => 'First Name', 'width' => 20 ),
+			array( 'header' => 'Last Name', 'width' => 20 ),
+			array( 'header' => 'Your Email', 'width' => 30 ),
+			array( 'header' => 'Wedding Date', 'width' => 16 ),
 			array( 'header' => 'Submitted', 'width' => 18 ),
 			array( 'header' => 'Value for Money', 'width' => 16 ),
 			array( 'header' => 'Quality of Work', 'width' => 16 ),
@@ -1150,17 +1151,12 @@ function cffac_generate( string $archive_year = '2026' ) {
 			array( 'header' => 'Total Score', 'width' => 14 ),
 			array( 'header' => 'Average Score', 'width' => 16 ),
 			array( 'header' => 'Additional Comments', 'width' => 60 ),
-			array( 'header' => 'Voter First Name', 'width' => 20 ),
-			array( 'header' => 'Voter Last Name', 'width' => 20 ),
-			array( 'header' => 'Voter Email', 'width' => 30 ),
-			array( 'header' => 'Wedding Date', 'width' => 16 ),
-			array( 'header' => 'Business Type', 'width' => 26 ),
 		);
 		$score_cells = array();
 		foreach ( cffac_score_comment_rows( $entries ) as $score_row ) {
 			$cells = array();
 			foreach ( $score_row as $i => $cell ) {
-				$cells[] = cffcr_cell( $cell, $i >= 3 && $i <= 9 );
+				$cells[] = cffcr_cell( $cell, $i >= 7 && $i <= 13 );
 			}
 			$score_cells[] = $cells;
 		}

@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.482 — 2026-12-06
+
+- Business Scores and Feedback workbook/ZIP column layout and extraction fixes: removed the Business ID column and the derived Category column; order is now Business Type, Business to Vote For, First Name, Last Name, Your Email, Wedding Date, Submitted, the five individual scores, Total/Average and Additional Comments. Individual Likert scores are read via the Survey score/export APIs (raw values are internal codes), totals recomputed from them, and business resolution falls back from entry ID to choice label/name match/direct entry lookup so names are not blank. File label renamed to **Business Scores and Feedback (Excel)**. Award Contenders module bumped to 1.3.53.
+
 ## v2.4.481 — 2026-12-06
 
 - Business Scores and Feedback workbook fixes: removed the Business ID column; individual Likert scores are now read via the Survey field score/export APIs (raw entries store internal Likert codes, not numbers); business name resolution falls back to the voted-for choice label, a name match, and a direct Form 4 entry lookup so names are no longer blank for name-valued votes. File renamed in the list to **Business Scores and Feedback (Excel)**. Award Contenders module bumped to 1.3.52.
