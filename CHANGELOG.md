@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.518 — 2026-12-06
+
+- Sponsors + More (Additional Info) archives gain the same **one-time override per year** as Award Contenders: a “Replace {year} archive with current files (one-time override)” button under each year in the Archive box (with confirmation). It regenerates and force-replaces that year’s frozen copies (removing stale renamed files), records the year in `cffsp_archive_overridden` so it cannot be repeated, then freezes again. The REST refresh endpoint also accepts `force_archive`/`archive_year` with the same once-only guard. Plugin bumped to 2.4.518.
+
 ## v2.4.517 — 2026-12-06
 
 - Trash records are now never included anywhere: every Gravity Forms fetch in the plugin uses `status => active` criteria (sponsorship/Additional Info fetcher generalised from Newsletter-only, Supplier Choice fetcher, and the three Form 5 vote/score fetches in Award Contenders), with an explicit `trash` status filter as a safeguard. Plugin bumped to 2.4.517, Award Contenders module to 1.3.76.

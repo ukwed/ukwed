@@ -601,17 +601,32 @@ function cffsp_resolve_file_key( string $key ): ?array {
 	return null;
 }
 
-function cffsp_create_archive_snapshot( string $year = '2026' ): int {
+function cffsp_create_archive_snapshot( string $year = '2026', bool $force = false ): int {
 	$created = 0;
 	$year    = cffsp_archive_year( $year );
 	$dir     = cffsp_archive_dir();
+	$targets = array();
 	foreach ( cffsp_files() as $file ) {
-		$target = $dir . '/' . $year . '-' . basename( $file['path'] );
-		if ( file_exists( $target ) ) {
+		$target    = $dir . '/' . $year . '-' . basename( $file['path'] );
+		$targets[] = $target;
+		if ( ! $force && file_exists( $target ) ) {
 			continue;
 		}
 		if ( is_readable( $file['path'] ) && @copy( $file['path'], $target ) ) {
 			$created++;
+		}
+	}
+	if ( $force && is_dir( $dir ) ) {
+		$names = scandir( $dir );
+		if ( is_array( $names ) ) {
+			foreach ( $names as $name ) {
+				if ( preg_match( '/^' . preg_quote( $year, '/' ) . '-/', $name ) ) {
+					$path = $dir . '/' . $name;
+					if ( is_file( $path ) && ! in_array( $path, $targets, true ) ) {
+						@unlink( $path );
+					}
+				}
+			}
 		}
 	}
 	return $created;
@@ -901,7 +916,7 @@ function cffsp_generic_sheet( int $form_id, string $sheet_name, array $entries )
  * Generate
  * ---------------------------------------------------------------------- */
 
-function cffsp_generate( string $archive_year = '2026' ) {
+function cffsp_generate( string $archive_year = '2026', bool $force_archive = false ) {
 	$form_id = cffsp_form_id();
 	$entries = cffsp_fetch_entries( $form_id );
 	if ( is_wp_error( $entries ) ) {
@@ -1031,7 +1046,7 @@ function cffsp_generate( string $archive_year = '2026' ) {
 		}
 	}
 
-	cffsp_create_archive_snapshot( cffsp_archive_year( $archive_year ) );
+	cffsp_create_archive_snapshot( cffsp_archive_year( $archive_year ), $force_archive );
 
 	update_option(
 		CFFSP_OPT_STATE,
@@ -1294,6 +1309,14 @@ function cffsp_render_page(): void {
 						<?php endforeach; ?>
 						</tbody>
 					</table>
+					<?php if ( ! in_array( $archive_year, (array) get_option( 'cffsp_archive_overridden', array() ), true ) ) : ?>
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('Replace the frozen <?php echo esc_html( $archive_year ); ?> archive with the current files? This one-time override cannot be repeated for <?php echo esc_html( $archive_year ); ?>.');">
+							<input type="hidden" name="action" value="cffsp_archive_override">
+							<?php wp_nonce_field( 'cffsp_archive_override' ); ?>
+							<input type="hidden" name="cffsp_archive_year" value="<?php echo esc_attr( $archive_year ); ?>">
+							<p style="margin:10px 0 0;"><button type="submit" class="button">Replace <?php echo esc_html( $archive_year ); ?> archive with current files (one-time override)</button></p>
+						</form>
+					<?php endif; ?>
 				<?php endforeach; ?>
 			<?php endif; ?>
 
@@ -1458,6 +1481,47 @@ add_action(
 	}
 );
 
+add_action(
+	'admin_post_cffsp_archive_override',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'You do not have permission to do that.' );
+		}
+		check_admin_referer( 'cffsp_archive_override' );
+
+		$year       = isset( $_POST['cffsp_archive_year'] ) ? sanitize_text_field( wp_unslash( $_POST['cffsp_archive_year'] ) ) : '';
+		$year       = cffsp_archive_year( $year );
+		$overridden = (array) get_option( 'cffsp_archive_overridden', array() );
+
+		if ( in_array( $year, $overridden, true ) ) {
+			$notice = array(
+				'type'    => 'error',
+				'message' => $year . ' archive has already been replaced by the one-time override and cannot be replaced again.',
+			);
+		} else {
+			$result = cffsp_generate( $year, true );
+			if ( is_wp_error( $result ) ) {
+				$notice = array(
+					'type'    => 'error',
+					'message' => $year . ' archive not replaced: ' . $result->get_error_message(),
+				);
+			} else {
+				$overridden[] = $year;
+				update_option( 'cffsp_archive_overridden', $overridden, false );
+				$notice = array(
+					'type'    => 'success',
+					'message' => $year . ' archive replaced with the current files (one-time override used). Those files will not be updated by future refreshes.',
+				);
+			}
+		}
+
+		set_transient( 'cffsp_notice_' . get_current_user_id(), $notice, 120 );
+
+		wp_safe_redirect( admin_url( 'admin.php?page=' . CFFSP_SLUG ) );
+		exit;
+	}
+);
+
 /* -------------------------------------------------------------------------
  * REST
  * ---------------------------------------------------------------------- */
@@ -1485,12 +1549,23 @@ add_action(
 						update_option( CFFSP_OPT_EXCLUDE, sanitize_text_field( (string) $exclude ), false );
 					}
 
-					$result = cffsp_generate();
+					$archive_year = isset( $params['archive_year'] ) ? cffsp_archive_year( (string) $params['archive_year'] ) : '2026';
+					$force        = ! empty( $params['force_archive'] );
+					$overridden   = (array) get_option( 'cffsp_archive_overridden', array() );
+					if ( $force && in_array( $archive_year, $overridden, true ) ) {
+						return new WP_Error( 'cffsp_archive_override_used', $archive_year . ' archive has already been replaced by the one-time override.', array( 'status' => 409 ) );
+					}
+
+					$result = cffsp_generate( $archive_year, $force );
 					if ( function_exists( 'cffcr_schedule_delayed_refresh' ) ) {
 						cffcr_schedule_delayed_refresh();
 					}
 					if ( is_wp_error( $result ) ) {
 						return new WP_Error( $result->get_error_code(), $result->get_error_message(), array( 'status' => 500 ) );
+					}
+					if ( $force ) {
+						$overridden[] = $archive_year;
+						update_option( 'cffsp_archive_overridden', $overridden, false );
 					}
 					return new WP_REST_Response( $result, 200 );
 				},
