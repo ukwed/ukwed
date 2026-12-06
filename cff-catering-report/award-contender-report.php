@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.64' );
+	define( 'CFFAC_VERSION', '1.3.65' );
 }
 
 /* -------------------------------------------------------------------------
@@ -445,6 +445,14 @@ function cffac_vote_score( array $vote, string $fid, $field = null ): string {
 	return ( false !== strpos( $raw, 'glikert' ) ) ? '' : $raw;
 }
 
+function cffac_business_type_override( string $company_name, string $fallback ): string {
+	$key  = rtrim( strtolower( trim( $company_name ) ), '.' );
+	$map  = array(
+		'the cottage quill co' => 'Best Alternative Service',
+	);
+	return $map[ $key ] ?? $fallback;
+}
+
 function cffac_score_comment_rows( array $entries ): array {
 	$by_id   = array();
 	$by_name = array();
@@ -490,7 +498,9 @@ function cffac_score_comment_rows( array $entries ): array {
 			if ( empty( $biz_b ) && isset( $by_name[ strtolower( trim( (string) ( $b['3'] ?? '' ) ) ) ] ) ) {
 				$biz_b = $by_name[ strtolower( trim( (string) ( $b['3'] ?? '' ) ) ) ];
 			}
-			$cmp   = strcasecmp( cffcr_clean( $a['13'] ?? '' ), cffcr_clean( $b['13'] ?? '' ) );
+			$type_a = cffac_business_type_override( cffac_company_name( $biz_a ), cffcr_clean( $a['13'] ?? '' ) );
+			$type_b = cffac_business_type_override( cffac_company_name( $biz_b ), cffcr_clean( $b['13'] ?? '' ) );
+			$cmp    = strcasecmp( $type_a, $type_b );
 			if ( 0 !== $cmp ) {
 				return $cmp;
 			}
@@ -553,7 +563,7 @@ function cffac_score_comment_rows( array $entries ): array {
 		}
 
 		$rows[] = array(
-			cffcr_clean( $vote['13'] ?? '' ),
+			cffac_business_type_override( $company_name, cffcr_clean( $vote['13'] ?? '' ) ),
 			strtoupper( $company_name ),
 			cffcr_clean( $vote['5'] ?? '' ),
 			cffcr_clean( $vote['11'] ?? '' ),

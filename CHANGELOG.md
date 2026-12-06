@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.494 — 2026-12-06
+
+- Business Scores: The Cottage Quill Co.’s Business Type is now shown as **Best Alternative Service** (its votes were cast under “Best Wedding Stationery” on the voting form), including in the sort order so its entries stay together. Award Contenders module bumped to 1.3.65.
+
 ## v2.4.493 — 2026-12-06
 
 - Combined business record 891 with The Cottage Quill Co. (generalised the vote alias map: 1007 → KS PHOTOBOOTHS LTD, 891 → The Cottage Quill Co.), applied to vote counts, survey scores, Business Scores rows and by-business ZIP grouping/sorting. Award Contenders module bumped to 1.3.64.
