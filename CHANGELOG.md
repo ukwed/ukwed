@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.506 — 2026-12-06
+
+- Reverted the Drinks Reports + More rename: dashboard is **Drinks Report** again (menu item, page heading, HTML file label “Drinks report (HTML)”, generated HTML section heading and notices, exactly as before v2.4.505). Plugin bumped to 2.4.506.
+
 ## v2.4.505 — 2026-12-06
 
 - Renamed the Drinks Report dashboard to **Drinks Reports + More**: admin menu item, page heading, HTML file label (“Drinks Reports + More (HTML)”), generated HTML report section heading, and refresh notices. Internal slug (`cff-drinks-report`), file names, REST routes and archive folder (`archive-drinks-report`) unchanged. Plugin bumped to 2.4.505.
