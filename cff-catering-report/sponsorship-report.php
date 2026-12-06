@@ -1524,7 +1524,7 @@ add_action(
 	static function () {
 		add_menu_page(
 			'Additional Info Report',
-			'Additional Info Report',
+			'Sponsors + More',
 			'manage_options',
 			CFFSP_SLUG,
 			'cffsp_render_page',
