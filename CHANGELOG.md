@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.503 — 2026-12-06
+
+- Excel label renamed to **Individual Finalist Score and Feedback (Excel)** to match the Individual Finalist ZIP labels. Filename unchanged. Award Contenders module bumped to 1.3.74.
+
 ## v2.4.502 — 2026-12-06
 
 - Award Contenders per-business ZIP labels now read **Individual Finalist Feedback & Scores for {year} (ZIP)** and **Individual Finalist Feedback for {year} (ZIP)**. File names unchanged. Award Contenders module bumped to 1.3.73.
