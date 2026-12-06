@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.60' );
+	define( 'CFFAC_VERSION', '1.3.61' );
 }
 
 /* -------------------------------------------------------------------------
@@ -584,6 +584,7 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 
 	$used_names = array();
 	$group_no   = 0;
+	$tmp_paths  = array();
 
 	try {
 		foreach ( $groups as $group ) {
@@ -619,10 +620,13 @@ function cffac_write_scores_by_business_zip( array $entries, string $path ): voi
 			}
 			$used_names[ $entry_name ] = true;
 			$zip->addFile( $tmp_path, $entry_name );
-			@unlink( $tmp_path );
+			$tmp_paths[] = $tmp_path;
 		}
 	} finally {
 		$zip->close();
+		foreach ( $tmp_paths as $tmp_file ) {
+			@unlink( $tmp_file );
+		}
 		@rmdir( $tmp_dir );
 	}
 }

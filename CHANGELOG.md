@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.490 — 2026-12-06
+
+- Fix scores-by-business ZIP not generating: temporary per-business workbooks were deleted immediately after `ZipArchive::addFile()` but before the archive was closed/written, leaving empty/missing entries. Temp files are now kept until the zip is closed, then cleaned up. Award Contenders module bumped to 1.3.61.
+
 ## v2.4.489 — 2026-12-06
 
 - Individual scores & comments by business (ZIP) rebuilt correctly: flat zip root with one workbook per business name, each containing all of that business's Form 5 entries together (grouped strictly by business name, no category folders). Duplicate sanitized filenames are suffixed. Award Contenders module bumped to 1.3.60.
