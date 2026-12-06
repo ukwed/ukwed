@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.516 — 2026-12-06
+
+- Fixed missing values in generic Excel exports (Suppliers Review Survey): survey/rating answers were exported as internal `gsurvey…` codes. They are now resolved to the readable choice labels via each field’s choices, with Gravity Forms’ `get_value_export` as fallback. Plugin bumped to 2.4.516.
+
 ## v2.4.515 — 2026-12-06
 
 - Dashboard sidebar tab for the Additional Info Report renamed to **Sponsors + More**. Page heading remains Additional Info Report; slug and menu position unchanged. Plugin bumped to 2.4.515.

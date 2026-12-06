@@ -764,21 +764,38 @@ function cffsp_html( array $ctx, array $changed ): string {
 	$template = (string) file_get_contents( __DIR__ . '/report-template.html' );
 	return str_replace( array( '{{TITLE}}', '{{SECTION}}', '{{BODY}}' ), array( esc_html( 'Awards Sponsorship' ), 'Additional Info Report', $body ), $template );
 }
-function cffsp_flatten_value( $value ): string {
+function cffsp_flatten_value( $value, array $choice_map = array() ): string {
 	if ( is_array( $value ) || is_object( $value ) ) {
 		$parts = array();
 		foreach ( (array) $value as $item ) {
-			$text = cffsp_flatten_value( $item );
+			$text = cffsp_flatten_value( $item, $choice_map );
 			if ( '' !== $text ) {
 				$parts[] = $text;
 			}
 		}
 		return implode( ', ', $parts );
 	}
-	return cffcr_clean( $value );
+	$text = cffcr_clean( $value );
+	// Survey/rating answers are stored as internal codes (e.g. gsurvey...);
+	// resolve them back to the choice label shown to the respondent.
+	if ( isset( $choice_map[ $text ] ) ) {
+		return $choice_map[ $text ];
+	}
+	return $text;
 }
 
-function cffsp_generic_field_value( array $entry, string $field_id ): string {
+function cffsp_generic_field_value( array $entry, string $field_id, $field = null ): string {
+	$choice_map = array();
+	$choices    = is_object( $field ) ? ( $field->choices ?? array() ) : ( is_array( $field ) ? ( $field['choices'] ?? array() ) : array() );
+	if ( is_array( $choices ) ) {
+		foreach ( $choices as $choice ) {
+			$c_value = is_object( $choice ) ? (string) ( $choice->value ?? '' ) : (string) ( $choice['value'] ?? '' );
+			$c_text  = is_object( $choice ) ? (string) ( $choice->text ?? $choice->label ?? '' ) : (string) ( $choice['text'] ?? $choice['label'] ?? '' );
+			if ( '' !== $c_value && '' !== trim( $c_text ) ) {
+				$choice_map[ $c_value ] = trim( $c_text );
+			}
+		}
+	}
 	$matching = array();
 	foreach ( array_keys( $entry ) as $key ) {
 		$key = (string) $key;
@@ -790,12 +807,24 @@ function cffsp_generic_field_value( array $entry, string $field_id ): string {
 
 	$parts = array();
 	foreach ( $matching as $key ) {
-		$text = cffsp_flatten_value( $entry[ $key ] ?? '' );
+		$text = cffsp_flatten_value( $entry[ $key ] ?? '', $choice_map );
 		if ( '' !== $text ) {
 			$parts[] = $text;
 		}
 	}
-	return implode( ', ', $parts );
+	$value = implode( ', ', $parts );
+
+	// Fallback for any survey/likert codes the choice map did not resolve:
+	// ask Gravity Forms for the exported (readable) value of this field.
+	if ( '' !== $value && preg_match( '/\b(?:gsurvey|glikert)[0-9a-z]+/i', $value ) && is_object( $field ) && method_exists( $field, 'get_value_export' ) ) {
+		$export = $field->get_value_export( $entry, $field_id, true );
+		$text   = cffsp_flatten_value( $export, $choice_map );
+		if ( '' !== $text && ! preg_match( '/\b(?:gsurvey|glikert)[0-9a-z]+/i', $text ) ) {
+			return $text;
+		}
+	}
+
+	return $value;
 }
 
 /**
@@ -816,6 +845,7 @@ function cffsp_generic_sheet( int $form_id, string $sheet_name, array $entries )
 		$fields[] = array(
 			'id'    => (string) $id,
 			'label' => '' !== $label ? $label : 'Field ' . $id,
+			'field' => $field,
 		);
 	}
 
@@ -844,7 +874,7 @@ function cffsp_generic_sheet( int $form_id, string $sheet_name, array $entries )
 			cffcr_cell( cffsp_flatten_value( $entry['date_created'] ?? '' ) ),
 		);
 		foreach ( $fields as $field ) {
-			$cells[] = cffcr_cell( cffsp_generic_field_value( $entry, $field['id'] ) );
+			$cells[] = cffcr_cell( cffsp_generic_field_value( $entry, $field['id'], $field['field'] ?? null ) );
 		}
 		$rows[] = $cells;
 	}
