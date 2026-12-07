@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.555 — 2026-12-07
+
+- Cloned-form rows inside the Archive box now carry the Form List column headings (including Form Name, Category and Shortcode), copied from the list table’s own header row. Plugin bumped to 2.4.555.
+
 ## v2.4.554 — 2026-12-07
 
 - Newly generated cloned forms now drop into the Archive box below its last entry: every “Cloned:” form row is relocated from the Form List into the Archive box in ID order (newest clone last), including forms created by Generate Full ID Backup. Plugin bumped to 2.4.554.

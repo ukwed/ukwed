@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.554
+ * Version:           2.4.555
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.554' );
+define( 'CFFCR_VERSION', '2.4.555' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5838,6 +5838,12 @@ add_action(
 					wrap.style.cssText = 'margin:0 0 12px;overflow-x:auto;font-size:12px';
 					var miniTable = document.createElement('table');
 					miniTable.className = 'widefat striped';
+					var srcHeadRow = target ? target.querySelector('thead tr') : null;
+					if (srcHeadRow) {
+						var miniHead = document.createElement('thead');
+						miniHead.appendChild(srcHeadRow.cloneNode(true));
+						miniTable.appendChild(miniHead);
+					}
 					var miniBody = document.createElement('tbody');
 					miniBody.appendChild(clone);
 					miniTable.appendChild(miniBody);
