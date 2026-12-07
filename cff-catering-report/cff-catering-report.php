@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.565
+ * Version:           2.4.566
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.565' );
+define( 'CFFCR_VERSION', '2.4.566' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5741,7 +5741,7 @@ function cffdr10_render_copy_box(): void {
 				<button type="button" id="cffdr10-confirm-yes" class="button button-primary" style="margin-right:8px;">Yes</button><button type="button" id="cffdr10-confirm-no" class="button">No</button>
 			</div>
 		</div>
-						<div class="inside" style="padding:12px;">
+						<div class="inside" style="padding:6px 12px 12px;">
 			<?php
 			$cffdr10_forms   = cffdr10_forms_list();
 			$cffdr10_counts  = cffdr10_all_form_counts();
@@ -5750,7 +5750,7 @@ function cffdr10_render_copy_box(): void {
 			<script type="application/json" id="cffdr10-counts-data"><?php echo wp_json_encode( $cffdr10_counts ); ?></script>
 			<div style="display:flex;gap:16px;flex-wrap:wrap;">
 				<div style="flex:1 1 320px;min-width:0;">
-					<p style="margin:0 0 8px;"><strong>Generate Full ID Backup</strong></p>
+					<p style="margin:0 0 8px;"><strong>Store Old Forms</strong></p>
 					<p style="color:#646970;margin:0 0 8px;">Duplicates the selected form with a new ID including copies of all records (and PDFs) automatically.</p>
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return cffdr10ConfirmFullId(this);">
 						<input type="hidden" name="action" value="cffdr10_copy16">
@@ -5764,7 +5764,7 @@ function cffdr10_render_copy_box(): void {
 						<button type="submit" class="button button-primary" style="margin-right:8px;">Generate Full ID Backup</button></p>
 					</form>
 				</div>
-				<div style="flex:0 1 260px;border:1px solid #ccd0d4;background:#f6f7f7;padding:10px;margin:12px 12px 24px;">
+				<div style="flex:0 1 260px;border:1px solid #ccd0d4;background:#f6f7f7;padding:10px;margin:6px 12px 24px;">
 					<p style="margin:0 0 8px;"><strong>Backups</strong></p>
 					<?php if ( ! empty( $cffdr10_backups ) ) : ?>
 						<?php foreach ( array_slice( $cffdr10_backups, 0, 8 ) as $cffdr10_backup_name ) : ?>

@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.566 — 2026-12-07
+
+- Archive box: reduced the top spacing before the grey Backups box and the inner heading, and relabelled that heading from “Generate Full ID Backup” to **Store Old Forms** (button unchanged). Plugin bumped to 2.4.566.
+
 ## v2.4.565 — 2026-12-07
 
 - Screen order on the Calculated Fields forms-list screen fixed to: Form List / Items List at the top, then the Archive box, then the New Form box below it (the New Form box is moved below the Archive box when it would otherwise appear above it). Plugin bumped to 2.4.565.
