@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.596 — 2026-12-08
+
+- Backend entry details: field labels are now bold while their values (input/selection text) stay normal weight — in both plugin-populated and natively rendered detail lines. Plugin bumped to 2.4.596.
+
 ## v2.4.595 — 2026-12-08
 
 - Entry details on Forms 10 and 16 no longer display the “Unused Field” line in the backend. Plugin bumped to 2.4.595.

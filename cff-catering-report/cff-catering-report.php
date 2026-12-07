@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.595
+ * Version:           2.4.596
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.595' );
+define( 'CFFCR_VERSION', '2.4.596' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6136,7 +6136,10 @@ add_action(
 							if ((calId === 10 || calId === 16) && /^Unused Field$/i.test(label)) { return; }
 							var val = Array.isArray(d.value) ? d.value.join(', ') : String(d.value == null ? '' : d.value);
 							var line = document.createElement('div');
-							line.textContent = (label.slice(-1) === ':' ? label + ' ' + val : label + ': ' + val);
+							var strongEl = document.createElement('strong');
+							strongEl.textContent = (label.slice(-1) === ':' ? label : label + ':');
+							line.appendChild(strongEl);
+							line.appendChild(document.createTextNode(' ' + val));
 							wrapEl.appendChild(line);
 						});
 						setTimeout(function () {
@@ -6144,10 +6147,31 @@ add_action(
 							if (detailCell.querySelector('[data-cffdr10-fill]')) { return; }
 							detailCell.insertBefore(wrapEl, detailCell.firstChild);
 							removeHiddenAuxLines();
+							boldDetailLabels();
 						}, 900);
 					});
 				}).catch(function () {});
 			} catch (e) {}
+
+			// Bold the labels in entry details (values stay normal weight).
+			function boldDetailLabels() {
+				document.querySelectorAll('table td').forEach(function (td) {
+					if ((td.colSpan || 1) < 2) { return; }
+					if (td.innerHTML.indexOf(':') === -1) { return; }
+					var parts = td.innerHTML.split(/<br\s*\/?>/i);
+					var changed = false;
+					var out = parts.map(function (seg) {
+						var text = seg.replace(/<[^>]*>/g, '').trim();
+						if (!text || text.indexOf(':') === -1) { return seg; }
+						if (/<strong[\s>]/i.test(seg)) { return seg; }
+						if (seg.indexOf('<') !== -1) { return seg; }
+						var idx = seg.indexOf(':');
+						changed = true;
+						return '<strong>' + seg.slice(0, idx + 1) + '</strong>' + seg.slice(idx + 1);
+					});
+					if (changed) { td.innerHTML = out.join('<br>'); }
+				});
+			}
 
 			// Hide Hidden/Auxiliary detail lines wherever they are rendered.
 			function removeHiddenAuxLines() {
@@ -6165,6 +6189,7 @@ add_action(
 				});
 			}
 			removeHiddenAuxLines();
+			boldDetailLabels();
 
 			// Reliable entry-detail toggles (CFF's own toggle JS fails on some browsers).
 			function detailRowFor(tr) {
