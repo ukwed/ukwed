@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.598 — 2026-12-08
+
+- Fixed duplicated sets on Forms 10/16 properly: CFF’s native details arrive late (after the previous 5s check), so the fallback fill now watches for the native first-visible label for up to 2 minutes and removes itself when it appears, leaving a single set; the late native set is repeatedly cleaned (Unused Field/Hidden/Auxiliary stripped, labels bolded with duplicate colons removed) on Forms 10/16. Plugin bumped to 2.4.598.
+
 ## v2.4.597 — 2026-12-08
 
 - Fixed duplicated entry-detail sets in the backend: the blank-detail fallback now waits and re-checks at 900ms/2.5s/5s, removes itself if Calculated Fields’ own details appear, and only inserts as a last resort. Labels remain bold with values unbold. Plugin bumped to 2.4.597.

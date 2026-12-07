@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.597
+ * Version:           2.4.598
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.597' );
+define( 'CFFCR_VERSION', '2.4.598' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6127,6 +6127,20 @@ add_action(
 						var detailCell = detailRow.querySelector('td');
 						if (!detailCell) { return; }
 						var firstLabel = String(entry.details[0].label || entry.details[0].name || '').replace(/<[^>]*>/g, '').trim();
+						var visibleDetails = entry.details.filter(function (d) {
+							var l = String(d.label || d.name || '').replace(/<[^>]*>/g, '').trim();
+							if (/^Hidden$/i.test(l) || /^Auxiliary$/i.test(l)) { return false; }
+							if ((calId === 10 || calId === 16) && /^Unused Field$/i.test(l)) { return false; }
+							return true;
+						});
+						var sentinelLabel = '';
+						var sentinel = '';
+						if (visibleDetails.length) {
+							sentinelLabel = String(visibleDetails[0].label || visibleDetails[0].name || '').replace(/<[^>]*>/g, '').trim().replace(/:$/, '');
+							var sValue = Array.isArray(visibleDetails[0].value) ? visibleDetails[0].value.join(', ') : String(visibleDetails[0].value == null ? '' : visibleDetails[0].value);
+							sentinel = sValue ? (sentinelLabel + ': ' + sValue) : sentinelLabel;
+						}
+						if (sentinel && detailCell.textContent.indexOf(sentinel) !== -1) { return; }
 						if (firstLabel && detailCell.textContent.indexOf(firstLabel) !== -1) { return; }
 						var wrapEl = document.createElement('div');
 						wrapEl.setAttribute('data-cffdr10-fill', '1');
@@ -6142,24 +6156,43 @@ add_action(
 							line.appendChild(document.createTextNode(' ' + val));
 							wrapEl.appendChild(line);
 						});
-						[900, 2500, 5000].forEach(function (delayMs) {
-							setTimeout(function () {
-								var outsideText = '';
-								detailCell.childNodes.forEach(function (n) {
-									if (n !== wrapEl) { outsideText += n.textContent || ''; }
-								});
-								if (firstLabel && outsideText.indexOf(firstLabel) !== -1) {
-									if (wrapEl.parentNode) { wrapEl.parentNode.removeChild(wrapEl); }
-									boldDetailLabels();
-									return;
-								}
-								if (delayMs === 5000 && !wrapEl.parentNode && !detailCell.querySelector('[data-cffdr10-fill]')) {
-									detailCell.insertBefore(wrapEl, detailCell.firstChild);
-									removeHiddenAuxLines();
-									boldDetailLabels();
-								}
-							}, delayMs);
-						});
+						function outsideDetailText() {
+							var t = '';
+							detailCell.childNodes.forEach(function (n) {
+								if (n !== wrapEl) { t += n.textContent || ''; }
+							});
+							return t;
+						}
+						function nativeDuplicatePresent() {
+							if (!sentinelLabel) { return false; }
+							var outside = outsideDetailText();
+							return outside.indexOf(sentinel) !== -1 || outside.indexOf(sentinelLabel + ':') !== -1;
+						}
+						setTimeout(function () {
+							if (nativeDuplicatePresent()) {
+								removeHiddenAuxLines();
+								boldDetailLabels();
+								return;
+							}
+							if (!wrapEl.parentNode) {
+								detailCell.insertBefore(wrapEl, detailCell.firstChild);
+								removeHiddenAuxLines();
+								boldDetailLabels();
+							}
+						}, 900);
+						var dupAttempts = 0;
+						var dupWatcher = setInterval(function () {
+							dupAttempts++;
+							if (!document.contains(detailCell)) { clearInterval(dupWatcher); return; }
+							if (nativeDuplicatePresent()) {
+								if (wrapEl.parentNode) { wrapEl.parentNode.removeChild(wrapEl); }
+								clearInterval(dupWatcher);
+								removeHiddenAuxLines();
+								boldDetailLabels();
+								return;
+							}
+							if (dupAttempts >= 240) { clearInterval(dupWatcher); }
+						}, 500);
 					});
 				}).catch(function () {});
 			} catch (e) {}
@@ -6178,7 +6211,10 @@ add_action(
 						if (seg.indexOf('<') !== -1) { return seg; }
 						var idx = seg.indexOf(':');
 						changed = true;
-						return '<strong>' + seg.slice(0, idx + 1) + '</strong>' + seg.slice(idx + 1);
+						var end = idx + 1;
+						var rest = seg.slice(end);
+						if (rest.charAt(0) === ':') { rest = rest.slice(1); }
+						return '<strong>' + seg.slice(0, end) + '</strong>' + rest;
 					});
 					if (changed) { td.innerHTML = out.join('<br>'); }
 				});
@@ -6201,6 +6237,18 @@ add_action(
 			}
 			removeHiddenAuxLines();
 			boldDetailLabels();
+
+			// CFF's details can arrive late via AJAX, after our first pass; keep
+			// stripping Hidden/Auxiliary/Unused lines and bolding labels for a while.
+			if (calId === 10 || calId === 16) {
+				var lateCleanAttempts = 0;
+				var lateCleanTimer = setInterval(function () {
+					lateCleanAttempts++;
+					removeHiddenAuxLines();
+					boldDetailLabels();
+					if (lateCleanAttempts >= 240) { clearInterval(lateCleanTimer); }
+				}, 500);
+			}
 
 			// Reliable entry-detail toggles (CFF's own toggle JS fails on some browsers).
 			function detailRowFor(tr) {
