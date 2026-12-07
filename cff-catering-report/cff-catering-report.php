@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.592
+ * Version:           2.4.593
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.592' );
+define( 'CFFCR_VERSION', '2.4.593' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6076,17 +6076,18 @@ add_action(
 						var pHeadRow = payTable.querySelector('thead tr');
 						if (pHeadRow) {
 							var pCells = pHeadRow.querySelectorAll('th,td');
-							var pIdx = -1;
+							var hideNames = ['payment info', 'registered user', 'status'];
+							var pIdxs = [];
 							for (var pi = 0; pi < pCells.length; pi++) {
-								if ((pCells[pi].textContent || '').trim().toLowerCase() === 'payment info') { pIdx = pi; break; }
+								if (hideNames.indexOf((pCells[pi].textContent || '').trim().toLowerCase()) !== -1) { pIdxs.push(pi); }
 							}
-							if (pIdx >= 0) {
-								pCells[pIdx].style.display = 'none';
-								payTable.querySelectorAll('tbody tr').forEach(function (r) {
-									var rc2 = r.querySelectorAll('td');
+							pIdxs.forEach(function (pIdx) { pCells[pIdx].style.display = 'none'; });
+							payTable.querySelectorAll('tbody tr').forEach(function (r) {
+								var rc2 = r.querySelectorAll('td');
+								pIdxs.forEach(function (pIdx) {
 									if (rc2[pIdx]) { rc2[pIdx].style.display = 'none'; }
 								});
-							}
+							});
 						}
 					}
 				}
