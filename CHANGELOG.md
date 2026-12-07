@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.553 — 2026-12-07
+
+- Entry detail displays no longer show the **Hidden** or **Auxiliary** fields: they are skipped when details are populated from the API and removed where already rendered. Plugin bumped to 2.4.553.
+
 ## v2.4.552 — 2026-12-07
 
 - Calculated Fields entry lists: “Show all entry details” and per-entry toggle arrows now work reliably — the plugin sets detail-row visibility directly from the checkbox state (applied on load too) and toggles a single entry when its arrow or ID cell is clicked, instead of relying on CFF’s own toggle script. Plugin bumped to 2.4.552.

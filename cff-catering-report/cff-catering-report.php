@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.552
+ * Version:           2.4.553
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.552' );
+define( 'CFFCR_VERSION', '2.4.553' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5927,6 +5927,7 @@ add_action(
 						var wrapEl = document.createElement('div');
 						entry.details.forEach(function (d) {
 							var label = String(d.label || d.name || '').replace(/<[^>]*>/g, '').trim();
+							if (/^Hidden$/i.test(label) || /^Auxiliary$/i.test(label)) { return; }
 							var val = Array.isArray(d.value) ? d.value.join(', ') : String(d.value == null ? '' : d.value);
 							var line = document.createElement('div');
 							line.textContent = (label.slice(-1) === ':' ? label + ' ' + val : label + ': ' + val);
@@ -5936,6 +5937,14 @@ add_action(
 					});
 				}).catch(function () {});
 			} catch (e) {}
+
+			// Hide Hidden/Auxiliary detail lines wherever they are rendered.
+			document.querySelectorAll('table p, table div, table li').forEach(function (el) {
+				var t = (el.textContent || '').trim();
+				if (/^Hidden:/i.test(t) || /^Auxiliary:/i.test(t)) {
+					if (el.remove) { el.remove(); } else if (el.parentNode) { el.parentNode.removeChild(el); }
+				}
+			});
 
 			// Reliable entry-detail toggles (CFF's own toggle JS fails on some browsers).
 			function detailRowFor(tr) {
