@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.542
+ * Version:           2.4.543
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.542' );
+define( 'CFFCR_VERSION', '2.4.543' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5269,6 +5269,17 @@ function cffdr10_copy_records_to_16() {
 		);
 		if ( $inserted ) {
 			$copied++;
+			$cffdr10_new_id = (int) $wpdb->insert_id;
+			if ( $cffdr10_new_id > 0 ) {
+				$cffdr10_uploads = wp_upload_dir();
+				$cffdr10_pdf_dir = trailingslashit( $cffdr10_uploads['basedir'] ) . 'cff-pdf';
+				$cffdr10_src     = $cffdr10_pdf_dir . '/' . md5( (string) ( $row['id'] ?? 0 ) ) . '.pdf';
+				$cffdr10_dst     = $cffdr10_pdf_dir . '/' . md5( (string) $cffdr10_new_id ) . '.pdf';
+				if ( file_exists( $cffdr10_src ) && ! file_exists( $cffdr10_dst ) ) {
+					wp_mkdir_p( $cffdr10_pdf_dir );
+					@copy( $cffdr10_src, $cffdr10_dst );
+				}
+			}
 		}
 	}
 
@@ -5348,20 +5359,24 @@ function cffdr10_repair_pdfs(): array {
 		$old_rows = $wpdb->get_results( "SELECT id, time, ipaddr, notifyto, data, paypal_post, paid FROM `{$posts}` WHERE formid = 10 ORDER BY id ASC", ARRAY_A );
 		$new_rows = $wpdb->get_results( "SELECT id, time, ipaddr, notifyto, data, paypal_post, paid FROM `{$posts}` WHERE formid = 16 ORDER BY id ASC", ARRAY_A );
 		if ( is_array( $old_rows ) && is_array( $new_rows ) ) {
-			$old_by_key = array();
+			$old_by_key       = array();
+			$matched_old_ids  = array();
+			$unmatched_new    = array();
 			foreach ( $old_rows as $old_row ) {
 				$key              = md5( implode( "\x1f", array( (string) ( $old_row['time'] ?? '' ), (string) ( $old_row['ipaddr'] ?? '' ), (string) ( $old_row['notifyto'] ?? '' ), (string) ( $old_row['data'] ?? '' ), (string) ( $old_row['paypal_post'] ?? '' ), (string) ( $old_row['paid'] ?? '' ) ) ) );
 				$old_by_key[ $key ][] = (int) $old_row['id'];
 			}
 
 			$uploads = wp_upload_dir();
-			$dir     = trailingslashit( $uploads['basedir'] ) . 'cff';
+			$dir     = trailingslashit( $uploads['basedir'] ) . 'cff-pdf';
 			foreach ( $new_rows as $new_row ) {
 				$key = md5( implode( "\x1f", array( (string) ( $new_row['time'] ?? '' ), (string) ( $new_row['ipaddr'] ?? '' ), (string) ( $new_row['notifyto'] ?? '' ), (string) ( $new_row['data'] ?? '' ), (string) ( $new_row['paypal_post'] ?? '' ), (string) ( $new_row['paid'] ?? '' ) ) ) );
 				if ( empty( $old_by_key[ $key ] ) ) {
+					$unmatched_new[] = $new_row;
 					continue;
 				}
-				$old_id = (int) array_shift( $old_by_key[ $key ] );
+				$old_id                        = (int) array_shift( $old_by_key[ $key ] );
+				$matched_old_ids[ $old_id ] = true;
 				$src    = $dir . '/' . md5( (string) $old_id ) . '.pdf';
 				$dst    = $dir . '/' . md5( (string) ( $new_row['id'] ?? 0 ) ) . '.pdf';
 				if ( file_exists( $dst ) ) {
@@ -5380,13 +5395,45 @@ function cffdr10_repair_pdfs(): array {
 		}
 	}
 
+	if ( ! empty( $unmatched_new ) ) {
+		$leftover = array();
+		foreach ( $old_by_key as $leftover_ids ) {
+			foreach ( $leftover_ids as $leftover_id ) {
+				if ( ! isset( $matched_old_ids[ $leftover_id ] ) ) {
+					$leftover[] = (int) $leftover_id;
+				}
+			}
+		}
+		sort( $leftover, SORT_NUMERIC );
+		foreach ( $unmatched_new as $fallback_index => $fallback_row ) {
+			if ( ! isset( $leftover[ $fallback_index ] ) ) {
+				break;
+			}
+			$fallback_old = (int) $leftover[ $fallback_index ];
+			$fallback_src = $dir . '/' . md5( (string) $fallback_old ) . '.pdf';
+			$fallback_dst = $dir . '/' . md5( (string) ( $fallback_row['id'] ?? 0 ) ) . '.pdf';
+			if ( file_exists( $fallback_dst ) ) {
+				$summary['files_present']++;
+			} elseif ( file_exists( $fallback_src ) ) {
+				wp_mkdir_p( $dir );
+				if ( @copy( $fallback_src, $fallback_dst ) ) {
+					$summary['files_copied']++;
+				} else {
+					$summary['files_missing']++;
+				}
+			} else {
+				$summary['files_missing']++;
+			}
+		}
+	}
+
 	return $summary;
 }
 
 add_action(
 	'admin_init',
 	static function () {
-		if ( get_option( 'cffdr10_pdf_repaired_v541' ) ) {
+		if ( get_option( 'cffdr10_pdf_repaired_v543' ) ) {
 			return;
 		}
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -5394,88 +5441,7 @@ add_action(
 		}
 		$summary = cffdr10_repair_pdfs();
 		update_option( 'cffdr10_pdf_repair_summary', $summary, false );
-		update_option( 'cffdr10_pdf_repaired_v541', 1, false );
-	}
-);
-
-add_action(
-	'rest_api_init',
-	static function () {
-		register_rest_route(
-			'cffcr/v1',
-			'/diag-cff-pdf2',
-			array(
-				'methods'             => 'GET',
-				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
-				'callback'            => static function () {
-					global $wpdb;
-					$uploads = wp_upload_dir();
-					$base    = trailingslashit( $uploads['basedir'] );
-
-					$pdf_table = $wpdb->prefix . 'cp_calculated_fields_form_pdf';
-					$pdf_rows  = array();
-					if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $pdf_table ) ) === $pdf_table ) {
-						$pdf_rows = $wpdb->get_results( "SELECT id, formid, active, title, email, protect_file, LENGTH(data) AS data_len, LENGTH(settings) AS settings_len FROM `{$pdf_table}` WHERE formid IN (10,16)", ARRAY_A );
-					}
-
-					$htaccess = '';
-					$ht_file  = $base . 'calculated-fields-form/.htaccess';
-					if ( is_file( $ht_file ) ) {
-						$htaccess = substr( (string) file_get_contents( $ht_file ), 0, 1500 );
-					}
-
-					$targets = array( md5( '162' ) . '.pdf', md5( '163' ) . '.pdf', md5( '176' ) . '.pdf' );
-					$found   = array();
-					if ( is_dir( $base ) ) {
-						$filter = new RecursiveCallbackFilterIterator(
-							new RecursiveDirectoryIterator( $base, FilesystemIterator::SKIP_DOTS ),
-							static function ( $current ) {
-								return true;
-							}
-						);
-						$it = new RecursiveIteratorIterator( $filter, RecursiveIteratorIterator::SELF_FIRST );
-						$it->setMaxDepth( 4 );
-						foreach ( $it as $file_info ) {
-							if ( $file_info->isFile() && in_array( $file_info->getFilename(), $targets, true ) ) {
-								$found[] = $file_info->getPathname();
-							}
-						}
-					}
-
-					$data_keys = array();
-					$posts     = cffdr10_posts_table();
-					if ( null !== $posts ) {
-						foreach ( array( 163, 176 ) as $sid ) {
-							$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, formid, data FROM `{$posts}` WHERE id = %d", $sid ), ARRAY_A );
-							if ( is_array( $row ) ) {
-								$raw     = (string) ( $row['data'] ?? '' );
-								$decoded = json_decode( $raw, true );
-								if ( ! is_array( $decoded ) ) {
-									$maybe   = @unserialize( $raw );
-									$decoded = is_array( $maybe ) ? $maybe : array();
-								}
-								$data_keys[ $sid ] = array(
-									'formid' => (int) ( $row['formid'] ?? 0 ),
-									'keys'   => array_keys( $decoded ),
-								);
-							}
-						}
-					}
-
-					return new WP_REST_Response(
-						array(
-							'pdf_rows'  => $pdf_rows,
-							'htaccess'  => $htaccess,
-							'found'     => $found,
-							'data_keys' => $data_keys,
-							'counts'    => cffdr10_form_counts(),
-							'repair'    => get_option( 'cffdr10_pdf_repair_summary', array() ),
-						),
-						200
-					);
-				},
-			)
-		);
+		update_option( 'cffdr10_pdf_repaired_v543', 1, false );
 	}
 );
 

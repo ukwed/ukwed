@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.543 — 2026-12-07
+
+- Fixed the Form 16 PDF repair (diagnostic removed): per-entry PDFs live in `uploads/cff-pdf/` (not `uploads/cff/`), and Form 16 already has its active PDF template config. The one-time repair now copies each PDF from `md5(old_id)` to `md5(new_id)` in `cff-pdf` (with positional fallback matching), and future record copies mirror PDFs the same way. Plugin bumped to 2.4.543.
+
 ## v2.4.542 — 2026-12-07
 
 - Temporary read-only diagnostic (`cffcr/v1/diag-cff-pdf2`) to check PDF template rows for Forms 10/16, locate per-entry PDF files under uploads, and inspect the uploads .htaccess — following the report that Form 16 entries show no PDF lines. To be removed once fixed. Plugin bumped to 2.4.542.
