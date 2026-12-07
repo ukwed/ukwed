@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.551
+ * Version:           2.4.552
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.551' );
+define( 'CFFCR_VERSION', '2.4.552' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5936,6 +5936,59 @@ add_action(
 					});
 				}).catch(function () {});
 			} catch (e) {}
+
+			// Reliable entry-detail toggles (CFF's own toggle JS fails on some browsers).
+			function detailRowFor(tr) {
+				var next = tr.nextElementSibling;
+				return (next && next.querySelectorAll && next.querySelectorAll('td').length === 1) ? next : null;
+			}
+			function entryRowsList() {
+				var out = [];
+				document.querySelectorAll('table tr').forEach(function (tr) {
+					var cells = tr.querySelectorAll('td');
+					if (cells.length >= 3 && /^\d+$/.test((cells[1].textContent || '').trim())) { out.push(tr); }
+				});
+				return out;
+			}
+			var showAllBox = null;
+			document.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
+				var lab = cb.closest ? cb.closest('label') : null;
+				if (lab && lab.textContent.indexOf('Show all entry details') !== -1) { showAllBox = cb; }
+			});
+			if (showAllBox) {
+				var applyShowAll = function () {
+					entryRowsList().forEach(function (tr) {
+						var d = detailRowFor(tr);
+						if (d) { d.style.display = showAllBox.checked ? '' : 'none'; }
+					});
+				};
+				showAllBox.addEventListener('change', applyShowAll);
+				applyShowAll();
+			}
+			document.addEventListener('click', function (e) {
+				var txt = ((e.target.textContent || '').trim());
+				var isArrow = txt.length === 1 && /^[\^v⌄⌃›‹»]$/.test(txt);
+				var tr = e.target.closest ? e.target.closest('tr') : null;
+				if (!tr) { return; }
+				var detailRow = null;
+				if (isArrow) {
+					if (tr.querySelectorAll('td').length === 1) {
+						detailRow = tr;
+					} else {
+						detailRow = detailRowFor(tr);
+					}
+				} else {
+					var cells = tr.querySelectorAll('td');
+					if (cells.length < 3) { return; }
+					var cell = e.target.closest ? e.target.closest('td,th') : null;
+					if (!cell || Array.prototype.indexOf.call(cells, cell) !== 1) { return; }
+					detailRow = detailRowFor(tr);
+				}
+				if (!detailRow) { return; }
+				e.stopPropagation();
+				e.preventDefault();
+				detailRow.style.display = (detailRow.style.display === 'none') ? '' : 'none';
+			}, true);
 		});
 		</script>
 		<?php

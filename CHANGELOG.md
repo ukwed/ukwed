@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.552 — 2026-12-07
+
+- Calculated Fields entry lists: “Show all entry details” and per-entry toggle arrows now work reliably — the plugin sets detail-row visibility directly from the checkbox state (applied on load too) and toggles a single entry when its arrow or ID cell is clicked, instead of relying on CFF’s own toggle script. Plugin bumped to 2.4.552.
+
 ## v2.4.551 — 2026-12-07
 
 - Fixed blank Form 16 entry details (diagnostic showed Forms 10/16 structures are identical and entry data complete, so this is the Message List’s own detail rendering failing on affected browsers): the plugin now detects blank detail rows on Calculated Fields entry lists and populates them from the entries API (label: value lines), leaving normally-rendered details untouched. Diagnostic removed. Plugin bumped to 2.4.551.
