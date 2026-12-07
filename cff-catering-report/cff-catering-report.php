@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.529
+ * Version:           2.4.530
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.529' );
+define( 'CFFCR_VERSION', '2.4.530' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5415,31 +5415,10 @@ function cffdr10_raw_export( array $entries ): array {
 	return array( $headers, $rows );
 }
 
-function cffdr10_display_cell_html( $value ): string {
-	if ( is_array( $value ) || is_object( $value ) ) {
-		$parts = array();
-		foreach ( (array) $value as $item ) {
-			$text = cffdr10_display_cell_html( $item );
-			if ( '' !== $text ) {
-				$parts[] = $text;
-			}
-		}
-		return implode( ', ', $parts );
-	}
-	$text = (string) $value;
-	if ( false !== stripos( $text, '<tr' ) || false !== stripos( $text, '<td' ) ) {
-		$html = wp_kses( $text, array( 'table' => array(), 'thead' => array(), 'tbody' => array(), 'tr' => array(), 'td' => array(), 'th' => array() ) );
-		if ( false === stripos( $html, '<table' ) ) {
-			$html = '<table>' . $html . '</table>';
-		}
-		return $html;
-	}
-	return esc_html( cffcr_clean( $text ) );
-}
-
 /**
- * Standalone HTML mirroring the Calculated Fields Form entries list
- * for form 10: ID, Date, then one column per field (label, form order).
+ * Standalone HTML mirroring the Calculated Fields Form Message List
+ * for form 10: filter box, month separators, entry rows with payment
+ * info/status/options, and the expanded entry details below each row.
  */
 function cffdr10_display_html( array $entries ): string {
 	$entries = array_values(
@@ -5456,74 +5435,126 @@ function cffdr10_display_html( array $entries ): string {
 	usort(
 		$entries,
 		static function ( $a, $b ) {
-			return ( (int) ( $a['id'] ?? 0 ) ) <=> ( (int) ( $b['id'] ?? 0 ) );
+			$da = (int) ( $a['date'] ?? 0 );
+			$db = (int) ( $b['date'] ?? 0 );
+			if ( $da !== $db ) {
+				return $db <=> $da;
+			}
+			return ( (int) ( $b['id'] ?? 0 ) ) <=> ( (int) ( $a['id'] ?? 0 ) );
 		}
 	);
 
-	$detail_labels = array();
-	foreach ( $entries as $entry ) {
-		foreach ( (array) ( $entry['details'] ?? array() ) as $detail ) {
-			if ( ! is_array( $detail ) || ! isset( $detail['name'] ) ) {
-				continue;
-			}
-			$name = (string) $detail['name'];
-			if ( ! isset( $detail_labels[ $name ] ) ) {
-				$label = '';
-				foreach ( array( 'label', 'title', 'field_label' ) as $label_key ) {
-					if ( ! empty( $detail[ $label_key ] ) ) {
-						$label = (string) $detail[ $label_key ];
-						break;
-					}
-				}
-				$detail_labels[ $name ] = '' !== trim( $label ) ? cffcr_clean( $label ) : $name;
-			}
-		}
-	}
-	$detail_names = array_keys( $detail_labels );
-	usort( $detail_names, 'strnatcmp' );
-
 	$form_name = ! empty( $entries[0]['form_name'] ) ? (string) $entries[0]['form_name'] : 'Calculated Fields Form 10';
+	$pages     = max( 1, (int) ceil( count( $entries ) / 100 ) );
 
 	$out   = array();
 	$out[] = '<!DOCTYPE html>';
 	$out[] = '<html lang="en"><head><meta charset="utf-8">';
-	$out[] = '<title>' . esc_html( $form_name ) . ' (ID 10) - Entries</title>';
-	$out[] = '<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;margin:20px;color:#2c3338;background:#fff}h1{font-size:23px;font-weight:400;margin:0 0 4px}.meta{color:#646970;margin:0 0 16px}table.widefat{width:100%;border:1px solid #ccd0d4;border-collapse:separate;border-spacing:0;background:#fff}table.widefat th{border-bottom:1px solid #ccd0d4;text-align:left;padding:8px 10px;font-weight:600;vertical-align:top}table.widefat td{border-bottom:1px solid #eee;padding:6px 10px;vertical-align:top}table.widefat tbody tr:nth-child(even){background:#f6f7f7}table.cffdr10-aux{border-collapse:collapse}table.cffdr10-aux td,table.cffdr10-aux th{border:1px solid #dcdcde;padding:4px 8px}</style>';
+	$out[] = '<title>Calculated Fields Form - Message List</title>';
+	$out[] = '<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;margin:20px;color:#2c3338;background:#f0f0f1}h1{font-size:23px;font-weight:400;margin:0 0 14px}.ai-filter{text-align:right;margin:0 0 6px}.ai-filter button{background:#fff;border:1px solid #2271b1;color:#2271b1;border-radius:3px;padding:4px 10px;font-size:13px}.filter-box{background:#fff;border:1px solid #ccd0d4;padding:12px 16px;margin:0 0 14px}.filter-box .from{font-weight:600;margin:0 0 10px}.filter-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:#646970}.filter-row input,.filter-row select{border:1px solid #8c8f94;border-radius:3px;padding:4px 8px;font-size:13px;background:#fff;color:#2c3338}.btn-primary{background:#2f4bff;border:1px solid #2f4bff;color:#fff;border-radius:3px;padding:5px 14px;font-size:13px}.btn-outline{background:#fff;border:1px solid #2271b1;color:#2271b1;border-radius:3px;padding:5px 12px;font-size:13px}.show-all{font-size:13px;color:#646970;margin:0 0 8px}.page-badge{background:#2271b1;color:#fff;border-radius:3px;padding:1px 7px;font-size:13px;float:right}table.msglist{width:100%;border:1px solid #ccd0d4;border-collapse:separate;border-spacing:0;background:#fff;font-size:13px}table.msglist th{border-bottom:1px solid #ccd0d4;text-align:left;padding:8px 10px;font-weight:600;vertical-align:top}table.msglist td{border-bottom:1px solid #eee;padding:8px 10px;vertical-align:top}table.msglist tr.entry{background:#f6f7f7}table.msglist tr.month td{background:#fdf3bf;text-align:center;font-weight:600;font-size:12px;letter-spacing:.02em;padding:5px 10px}table.msglist tr.detail td{background:#fff;font-size:12.5px;line-height:1.55}.ip{color:#2271b1}.notpaid{color:#d63638;font-weight:700}.paid{color:#00a32a;font-weight:700}td.status{background:#ffffe0;text-align:center;font-weight:600}td.options button{display:block;width:100%;margin:0 0 6px;background:#fff;border:1px solid #2271b1;color:#2271b1;border-radius:3px;padding:4px 8px;font-size:12px;cursor:default}.detail-line{margin:0}.detail-blank{height:10px}</style>';
 	$out[] = '</head><body>';
-	$out[] = '<h1>' . esc_html( $form_name ) . '</h1>';
-	$out[] = '<p class="meta">' . count( $entries ) . ' entries &middot; Calculated Fields Form ID 10 &middot; Generated ' . esc_html( wp_date( 'j M Y, H:i' ) ) . '</p>';
-	$out[] = '<table class="widefat"><thead><tr>';
+	$out[] = '<h1>Calculated Fields Form - Message List</h1>';
+	$out[] = '<div class="ai-filter"><button type="button">Use AI Filter</button></div>';
+	$out[] = '<div class="filter-box">';
+	$out[] = '<p class="from">This message list is from: ' . esc_html( $form_name ) . '</p>';
+	$out[] = '<div class="filter-row"><span>Search for:</span><input type="text" size="14" disabled> <span>From:</span><input type="text" size="14" disabled> <span>To:</span><input type="text" size="10" disabled> <span>In:</span><select disabled><option selected>10 - ' . esc_html( $form_name ) . '</option></select> <label><input type="checkbox" disabled> Paid Only</label> <span>Username:</span><input type="text" size="16" disabled> <button type="button" class="btn-primary">Filter</button> <button type="button" class="btn-outline">Export to CSV</button> <button type="button" class="btn-outline">Reset</button></div>';
+	$out[] = '</div>';
+	$out[] = '<p class="show-all"><label><input type="checkbox" checked disabled> Show all entry details</label><span class="page-badge">' . $pages . '</span></p>';
+	$out[] = '<table class="msglist"><thead><tr><th><input type="checkbox" disabled></th><th>ID</th><th>Form</th><th>Date</th><th>Email</th><th>IP Address</th><th>Payment Info</th><th>Registered User</th><th>Status</th><th>Options</th></tr></thead><tbody>';
 
-	$headers = array( 'ID', 'Date' );
-	foreach ( $detail_names as $detail_name ) {
-		$headers[] = $detail_labels[ $detail_name ];
-	}
-	foreach ( $headers as $header ) {
-		$out[] = '<th>' . esc_html( $header ) . '</th>';
-	}
-	$out[] = '</tr></thead><tbody>';
-
+	$current_month = '';
 	foreach ( $entries as $entry ) {
-		$detail_values = array();
-		foreach ( (array) ( $entry['details'] ?? array() ) as $detail ) {
-			if ( is_array( $detail ) && isset( $detail['name'] ) && ! array_key_exists( (string) $detail['name'], $detail_values ) ) {
-				$detail_values[ (string) $detail['name'] ] = $detail['value'] ?? '';
+		$ts    = (int) ( $entry['date'] ?? 0 );
+		$month = $ts > 0 ? strtoupper( wp_date( 'F Y', $ts ) ) : '';
+		if ( '' !== $month && $month !== $current_month ) {
+			$current_month = $month;
+			$out[]         = '<tr class="month"><td colspan="10">' . esc_html( $month ) . '</td></tr>';
+		}
+
+		$paid_status = (int) ( $entry['payment_status'] ?? 0 );
+		$price_raw   = isset( $entry['price'] ) && '' !== (string) $entry['price'] ? number_format( (float) $entry['price'], 2, '.', '' ) : '';
+		$payment     = 'Final price:';
+		if ( '' !== $price_raw ) {
+			$payment .= '<br>' . esc_html( $price_raw );
+		}
+		$payment .= '<br>' . ( 1 === $paid_status ? '<span class="paid">Paid</span>' : '<span class="notpaid">Not Paid</span>' );
+
+		$registered_user = '';
+		foreach ( array( 'username', 'user_name', 'registered_user' ) as $user_key ) {
+			if ( ! empty( $entry[ $user_key ] ) ) {
+				$registered_user = (string) $entry[ $user_key ];
+				break;
 			}
 		}
-
-		$date = $entry['date'] ?? '';
-		if ( is_numeric( $date ) && (int) $date > 0 ) {
-			$date = wp_date( 'Y-m-d H:i:s', (int) $date );
+		if ( '' === $registered_user && ! empty( $entry['user_id'] ) ) {
+			$registered_user = 'User #' . (int) $entry['user_id'];
 		}
 
-		$cells = array(
-			esc_html( cffdr10_flatten_value( $entry['id'] ?? '' ) ),
-			esc_html( cffdr10_flatten_value( $date ) ),
-		);
-		foreach ( $detail_names as $detail_name ) {
-			$cells[] = cffdr10_display_cell_html( $detail_values[ $detail_name ] ?? '' );
+		$status = '' !== $registered_user ? $registered_user : 'Anonymous user';
+		$email  = (string) ( $entry['email_address'] ?? '' );
+		$ip     = (string) ( $entry['ip_address'] ?? '' );
+		$date   = $ts > 0 ? wp_date( 'Y-m-d H:i', $ts ) : '';
+
+		$out[] = '<tr class="entry">'
+			. '<td><input type="checkbox" disabled></td>'
+			. '<td>' . esc_html( cffdr10_flatten_value( $entry['id'] ?? '' ) ) . '</td>'
+			. '<td>10</td>'
+			. '<td>' . esc_html( $date ) . '</td>'
+			. '<td>' . esc_html( $email ) . '</td>'
+			. '<td>' . ( '' !== $ip ? '<span class="ip">' . esc_html( $ip ) . '</span>' : '' ) . '</td>'
+			. '<td>' . $payment . '</td>'
+			. '<td>' . esc_html( $registered_user ) . '</td>'
+			. '<td class="status">' . esc_html( $status ) . '</td>'
+			. '<td class="options">'
+			. ( 1 === $paid_status ? '' : '<button type="button">Change to PAID</button>' )
+			. '<button type="button">Edit (Raw)</button><button type="button">Send Mails</button><button type="button">Delete</button>'
+			. '</td></tr>';
+
+		$detail_lines = array();
+		foreach ( (array) ( $entry['details'] ?? array() ) as $detail ) {
+			if ( ! is_array( $detail ) || ! isset( $detail['name'] ) ) {
+				continue;
+			}
+			$label_html = '';
+			foreach ( array( 'label', 'title', 'field_label' ) as $label_key ) {
+				if ( ! empty( $detail[ $label_key ] ) ) {
+					$label_html = wp_kses( (string) $detail[ $label_key ], array( 'strong' => array(), 'b' => array() ) );
+					break;
+				}
+			}
+			if ( '' === trim( $label_html ) ) {
+				$label_html = esc_html( (string) $detail['name'] );
+			}
+			$value_text = cffdr10_flatten_value( $detail['value'] ?? '' );
+			$detail_lines[] = '<p class="detail-line">' . $label_html . ( false !== strpos( $label_html, '<' ) ? ' ' : ': ' ) . esc_html( $value_text ) . '</p>';
 		}
-		$out[] = '<tr><td>' . implode( '</td><td>', $cells ) . '</td></tr>';
+
+		$form_page = '';
+		foreach ( array( 'form_page', 'page_url', 'url' ) as $url_key ) {
+			if ( ! empty( $entry[ $url_key ] ) ) {
+				$form_page = (string) $entry[ $url_key ];
+				break;
+			}
+		}
+		if ( '' === $form_page ) {
+			$form_page = home_url( '/pre-order-drinks/' );
+		}
+		$detail_lines[] = '<div class="detail-blank"></div>';
+		$detail_lines[] = '<p class="detail-line">Form Page: <a href="' . esc_url( $form_page ) . '">' . esc_html( $form_page ) . '</a></p>';
+
+		$pdf_url = '';
+		foreach ( array( 'pdf', 'pdf_url', 'document_url' ) as $pdf_key ) {
+			if ( ! empty( $entry[ $pdf_key ] ) ) {
+				$pdf_url = (string) $entry[ $pdf_key ];
+				break;
+			}
+		}
+		if ( '' !== $pdf_url ) {
+			$detail_lines[] = '<div class="detail-blank"></div>';
+			$detail_lines[] = '<p class="detail-line">PDF: <a href="' . esc_url( $pdf_url ) . '">' . esc_html( $pdf_url ) . '</a></p>';
+		}
+
+		$out[] = '<tr class="detail"><td colspan="10">' . implode( "\n", $detail_lines ) . '</td></tr>';
 	}
 
 	$out[] = '</tbody></table>';
@@ -5682,7 +5713,7 @@ function cffdr_render_archive_id10_page(): void {
 	?>
 	<div class="wrap cffcr">
 		<h1>Archive ID 10</h1>
-		<p class="cffcr-muted">Frozen yearly archives of the raw Calculated Fields Form ID 10 entry export — every CFF field in CFF's own format, exactly as submitted, with no Drinks Report processing. The “as displayed” HTML copy mirrors the Calculated Fields Form entries list for ID 10 (field labels in form order, values as shown on screen).</p>
+		<p class="cffcr-muted">Frozen yearly archives of the raw Calculated Fields Form ID 10 entry export — every CFF field in CFF's own format, exactly as submitted, with no Drinks Report processing. The “as displayed” HTML copy mirrors the Calculated Fields Form Message List for ID 10.</p>
 
 		<?php if ( is_array( $notice ) ) : ?>
 			<div class="notice notice-<?php echo esc_attr( $notice['type'] ); ?> is-dismissible">

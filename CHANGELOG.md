@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.530 — 2026-12-07
+
+- Archive ID 10 “as displayed” HTML rebuilt to mirror the Calculated Fields Form **Message List** screen: title, filter box (“This message list is from: …”, Use AI Filter, Filter/Export to CSV/Reset), Show all entry details, ID/Form/Date/Email/IP Address/Payment Info/Registered User/Status/Options columns, month separator rows, Final price + Not Paid/Payment status, Anonymous user status cell, Change to PAID/Edit (Raw)/Send Mails/Delete buttons, and the expanded “Label: value” entry details (with Form Page link) under each entry. Plugin bumped to 2.4.530.
+
 ## v2.4.529 — 2026-12-07
 
 - Archive ID 10 “as displayed” copy is now a standalone **HTML** page (`calculated-fields-id-10-displayed.html`, label “Calculated Fields ID 10 as displayed (HTML)”) styled like the Calculated Fields Form entries list — ID, Date, field-label columns in form order, striped table, order-summary tables rendered as tables — replacing the displayed CSV/Excel from v2.4.528. It is generated with the raw export and frozen into the yearly archive (with Open-in-new-tab on the Archive ID 10 page). Plugin bumped to 2.4.529.
