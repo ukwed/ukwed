@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.598
+ * Version:           2.4.599
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.598' );
+define( 'CFFCR_VERSION', '2.4.599' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6144,6 +6144,7 @@ add_action(
 						if (firstLabel && detailCell.textContent.indexOf(firstLabel) !== -1) { return; }
 						var wrapEl = document.createElement('div');
 						wrapEl.setAttribute('data-cffdr10-fill', '1');
+						wrapEl.setAttribute('data-cffdr10-sentinel-label', sentinelLabel);
 						entry.details.forEach(function (d) {
 							var label = String(d.label || d.name || '').replace(/<[^>]*>/g, '').trim();
 							if (/^Hidden$/i.test(label) || /^Auxiliary$/i.test(label)) { return; }
@@ -6169,27 +6170,35 @@ add_action(
 							return outside.indexOf(sentinel) !== -1 || outside.indexOf(sentinelLabel + ':') !== -1;
 						}
 						setTimeout(function () {
-							if (nativeDuplicatePresent()) {
-								removeHiddenAuxLines();
-								boldDetailLabels();
-								return;
-							}
 							if (!wrapEl.parentNode) {
 								detailCell.insertBefore(wrapEl, detailCell.firstChild);
-								removeHiddenAuxLines();
-								boldDetailLabels();
 							}
+							removeDuplicateForWrap(wrapEl);
+							removeHiddenAuxLines();
+							boldDetailLabels();
 						}, 900);
 						var dupAttempts = 0;
 						var dupWatcher = setInterval(function () {
 							dupAttempts++;
 							if (!document.contains(detailCell)) { clearInterval(dupWatcher); return; }
-							if (nativeDuplicatePresent()) {
-								if (wrapEl.parentNode) { wrapEl.parentNode.removeChild(wrapEl); }
-								clearInterval(dupWatcher);
-								removeHiddenAuxLines();
-								boldDetailLabels();
-								return;
+							var probeText = outsideDetailText();
+							var probeRow = detailCell.closest ? detailCell.closest('tr') : null;
+							var probeSib = probeRow ? probeRow.nextElementSibling : null;
+							var probeGuard = 0;
+							while (probeSib && probeGuard < 4 && probeSib.querySelectorAll && probeSib.querySelectorAll('td').length === 1) {
+								probeText += '\n' + (probeSib.textContent || '');
+								probeSib = probeSib.nextElementSibling;
+								probeGuard++;
+							}
+							var probePrev = probeRow ? probeRow.previousElementSibling : null;
+							var probePrevGuard = 0;
+							while (probePrev && probePrevGuard < 4 && probePrev.querySelectorAll && probePrev.querySelectorAll('td').length === 1) {
+								probeText += '\n' + (probePrev.textContent || '');
+								probePrev = probePrev.previousElementSibling;
+								probePrevGuard++;
+							}
+							if (nativeDuplicatePresent() || probeText.indexOf('Unused Field:') !== -1 || (sentinelLabel && probeText.indexOf(sentinelLabel + ':') !== -1)) {
+								removeDuplicateForWrap(wrapEl);
 							}
 							if (dupAttempts >= 240) { clearInterval(dupWatcher); }
 						}, 500);
@@ -6235,19 +6244,166 @@ add_action(
 					if (kept.length !== parts.length) { td.innerHTML = kept.join('<br>'); }
 				});
 			}
+			// Remove duplicate native detail lines that duplicate our clean
+			// populated set (in the same cell, or in a detail row CFF adds).
+			function removeDuplicateForWrap(wrap) {
+				if (!wrap || !document.contains(wrap)) { return; }
+				if (!wrap.closest) { return; }
+				function normLine(s) {
+					return String(s || '').replace(/\s+/g, ' ').replace(/\s*::\s*/g, ': ').replace(/:\s+:/g, ':').trim();
+				}
+				var cleanLines = {};
+				var cleanLabels = {};
+				wrap.querySelectorAll('div').forEach(function (lineEl) {
+					var t = normLine(lineEl.textContent || '');
+					if (t) { cleanLines[t] = true; }
+					var strong = lineEl.querySelector('strong');
+					var lab = normLine(strong ? strong.textContent || '' : '').replace(/:$/, '');
+					if (lab) { cleanLabels[lab.toLowerCase()] = true; }
+				});
+				if (!Object.keys(cleanLabels).length) { return; }
+				var containers = [];
+				var td = wrap.closest('td');
+				if (!td) { return; }
+				containers.push(td);
+				var row = td.closest ? td.closest('tr') : null;
+				var sib = row ? row.nextElementSibling : null;
+				var guard = 0;
+				while (sib && guard < 4) {
+					var sibCells = sib.querySelectorAll ? sib.querySelectorAll('td') : [];
+					if (sibCells.length !== 1) { break; }
+					containers.push(sibCells[0]);
+					sib = sib.nextElementSibling;
+					guard++;
+				}
+				var prev = row ? row.previousElementSibling : null;
+				var prevGuard = 0;
+				while (prev && prevGuard < 4) {
+					var prevCells = prev.querySelectorAll ? prev.querySelectorAll('td') : [];
+					if (prevCells.length !== 1) { break; }
+					containers.push(prevCells[0]);
+					prev = prev.previousElementSibling;
+					prevGuard++;
+				}
+				function isDupLine(line) {
+					var n = normLine(line);
+					if (!n) { return false; }
+					if (/^(Hidden|Auxiliary):/i.test(n)) { return true; }
+					if ((calId === 10 || calId === 16) && /^Unused Field:/i.test(n)) { return true; }
+					if (cleanLines[n]) { return true; }
+					var ci = n.indexOf(':');
+					if (ci > 0 && cleanLabels[n.slice(0, ci).trim().toLowerCase()]) { return true; }
+					return false;
+				}
+				function removeNodeAndBr(node) {
+					var parent = node.parentNode;
+					if (!parent) { return; }
+					var next = node.nextSibling;
+					parent.removeChild(node);
+					if (next && next.nodeType === 1 && next.tagName === 'BR' && next.parentNode === parent) {
+						parent.removeChild(next);
+					}
+					if (parent.nodeType === 1 && !/^(TABLE|TBODY|THEAD|TR|TD)$/i.test(parent.tagName) && (parent.textContent || '').trim() === '') {
+						var gp = parent.parentNode;
+						var pNext = parent.nextSibling;
+						if (gp) {
+							gp.removeChild(parent);
+							if (pNext && pNext.nodeType === 1 && pNext.tagName === 'BR' && pNext.parentNode === gp) { gp.removeChild(pNext); }
+						}
+					}
+				}
+				containers.forEach(function (container) {
+					var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
+						acceptNode: function (n) {
+							if (wrap.contains(n)) { return NodeFilter.FILTER_REJECT; }
+							var t = (n.textContent || '').trim();
+							if (!t) { return NodeFilter.FILTER_REJECT; }
+							if (/^(Form Page|PDF)\s*:/i.test(t)) { return NodeFilter.FILTER_REJECT; }
+							return NodeFilter.FILTER_ACCEPT;
+						}
+					});
+					var textNodes = [];
+					while (walker.nextNode()) { textNodes.push(walker.currentNode); }
+					textNodes.forEach(function (node) {
+						if (!node.parentNode) { return; }
+						var raw = node.textContent || '';
+						if (raw.indexOf('\n') === -1) {
+							if (isDupLine(raw)) { removeNodeAndBr(node); }
+						} else {
+							var lines = raw.split('\n');
+							var keptLines = lines.filter(function (l) { return !isDupLine(l); });
+							if (keptLines.length !== lines.length) {
+								if (keptLines.join('').trim() === '') { removeNodeAndBr(node); }
+								else { node.textContent = keptLines.join('\n'); }
+							}
+						}
+					});
+				});
+			}
+			function removeAllDuplicateDetails() {
+				document.querySelectorAll('[data-cffdr10-fill]').forEach(function (wrap) {
+					if (!wrap.closest) { return; }
+					var td = wrap.closest('td');
+					if (!td) { return; }
+					var lab = wrap.getAttribute('data-cffdr10-sentinel-label') || '';
+					var probe = '';
+					td.childNodes.forEach(function (n) {
+						if (n !== wrap) { probe += '\n' + (n.textContent || ''); }
+					});
+					var row = td.closest ? td.closest('tr') : null;
+					var sib = row ? row.nextElementSibling : null;
+					var guard = 0;
+					var followingHasDup = false;
+					while (sib && guard < 4 && sib.querySelectorAll && sib.querySelectorAll('td').length === 1) {
+						var sibText = sib.textContent || '';
+						probe += '\n' + sibText;
+						if (lab && sibText.indexOf(lab + ':') !== -1) { followingHasDup = true; }
+						sib = sib.nextElementSibling;
+						guard++;
+					}
+					var prev = row ? row.previousElementSibling : null;
+					var prevGuard = 0;
+					while (prev && prevGuard < 4 && prev.querySelectorAll && prev.querySelectorAll('td').length === 1) {
+						var prevText = prev.textContent || '';
+						probe += '\n' + prevText;
+						if (lab && prevText.indexOf(lab + ':') !== -1) { followingHasDup = true; }
+						prev = prev.previousElementSibling;
+						prevGuard++;
+					}
+					var cellHasDup = !!(lab && probe.indexOf(lab + ':') !== -1);
+					if (probe.indexOf('Unused Field:') !== -1 || followingHasDup || cellHasDup) {
+						removeDuplicateForWrap(wrap);
+					}
+				});
+			}
+
 			removeHiddenAuxLines();
 			boldDetailLabels();
 
 			// CFF's details can arrive late via AJAX, after our first pass; keep
-			// stripping Hidden/Auxiliary/Unused lines and bolding labels for a while.
+			// removing duplicate native detail blocks, stripping Hidden/Auxiliary/
+			// Unused lines and bolding labels for a while.
 			if (calId === 10 || calId === 16) {
 				var lateCleanAttempts = 0;
 				var lateCleanTimer = setInterval(function () {
 					lateCleanAttempts++;
+					removeAllDuplicateDetails();
 					removeHiddenAuxLines();
 					boldDetailLabels();
 					if (lateCleanAttempts >= 240) { clearInterval(lateCleanTimer); }
 				}, 500);
+				if (window.MutationObserver && document.body) {
+					var dupObsTimer = null;
+					var dupObserver = new MutationObserver(function () {
+						if (dupObsTimer) { clearTimeout(dupObsTimer); }
+						dupObsTimer = setTimeout(function () {
+							removeAllDuplicateDetails();
+							removeHiddenAuxLines();
+							boldDetailLabels();
+						}, 250);
+					});
+					dupObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+				}
 			}
 
 			// Reliable entry-detail toggles (CFF's own toggle JS fails on some browsers).

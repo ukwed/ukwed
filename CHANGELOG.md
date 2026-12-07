@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.599 — 2026-12-08
+
+- Reversed the duplicate handling on Forms 10/16 as requested: the clean first set is kept and the second native set (Unused Field … Hidden … Auxiliary, including its duplicate-colon lines) is deleted wherever CFF inserts it — same cell or a following detail row — preserving trailing Form Page/PDF lines. A MutationObserver plus periodic watcher remove it whenever it arrives. Plugin bumped to 2.4.599.
+
 ## v2.4.598 — 2026-12-08
 
 - Fixed duplicated sets on Forms 10/16 properly: CFF’s native details arrive late (after the previous 5s check), so the fallback fill now watches for the native first-visible label for up to 2 minutes and removes itself when it appears, leaving a single set; the late native set is repeatedly cleaned (Unused Field/Hidden/Auxiliary stripped, labels bolded with duplicate colons removed) on Forms 10/16. Plugin bumped to 2.4.598.
