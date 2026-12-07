@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.600
+ * Version:           2.4.601
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.600' );
+define( 'CFFCR_VERSION', '2.4.601' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6141,8 +6141,41 @@ add_action(
 							var sValue = Array.isArray(visibleDetails[0].value) ? visibleDetails[0].value.join(', ') : String(visibleDetails[0].value == null ? '' : visibleDetails[0].value);
 							sentinel = sValue ? (sentinelLabel + ': ' + sValue) : sentinelLabel;
 						}
-						if (sentinel && detailCell.textContent.indexOf(sentinel) !== -1) { return; }
-						if (firstLabel && detailCell.textContent.indexOf(firstLabel) !== -1) { return; }
+						var field20Detail = null;
+						if (calId === 10 || calId === 16) {
+							entry.details.forEach(function (d) {
+								if (d.name === 'fieldname20' && Array.isArray(d.value) && d.value.length > 1) { field20Detail = d; }
+							});
+						}
+						function splitNativeField20() {
+							if (!field20Detail) { return; }
+							var values20 = field20Detail.value.map(function (v) { return String(v); });
+							var patterns20 = [values20.join(''), values20.join(', ')];
+							var walker20 = document.createTreeWalker(detailCell, NodeFilter.SHOW_TEXT);
+							var nodes20 = [];
+							while (walker20.nextNode()) { nodes20.push(walker20.currentNode); }
+							nodes20.forEach(function (node20) {
+								if (!node20.parentNode) { return; }
+								var text20 = node20.textContent || '';
+								for (var pi20 = 0; pi20 < patterns20.length; pi20++) {
+									var pat20 = patterns20[pi20];
+									var idx20 = pat20 ? text20.indexOf(pat20) : -1;
+									if (idx20 === -1) { continue; }
+									var frag20 = document.createDocumentFragment();
+									if (idx20 > 0) { frag20.appendChild(document.createTextNode(text20.slice(0, idx20))); }
+									values20.forEach(function (v20, vi20) {
+										if (vi20 > 0) { frag20.appendChild(document.createElement('br')); }
+										frag20.appendChild(document.createTextNode(v20));
+									});
+									var after20 = idx20 + pat20.length;
+									if (after20 < text20.length) { frag20.appendChild(document.createTextNode(text20.slice(after20))); }
+									node20.parentNode.replaceChild(frag20, node20);
+									break;
+								}
+							});
+						}
+						if (sentinel && detailCell.textContent.indexOf(sentinel) !== -1) { splitNativeField20(); boldDetailLabels(); return; }
+						if (firstLabel && detailCell.textContent.indexOf(firstLabel) !== -1) { splitNativeField20(); boldDetailLabels(); return; }
 						var wrapEl = document.createElement('div');
 						wrapEl.setAttribute('data-cffdr10-fill', '1');
 						wrapEl.setAttribute('data-cffdr10-sentinel-label', sentinelLabel);
@@ -6151,6 +6184,21 @@ add_action(
 							if (/^Hidden$/i.test(label) || /^Auxiliary$/i.test(label)) { return; }
 							if ((calId === 10 || calId === 16) && /^Unused Field$/i.test(label)) { return; }
 							if ((calId === 10 || calId === 16) && /^Sum$/i.test(label)) { return; }
+							if ((calId === 10 || calId === 16) && d.name === 'fieldname20' && Array.isArray(d.value) && d.value.length > 1) {
+								d.value.forEach(function (v20, vi20) {
+									var vline = document.createElement('div');
+									if (vi20 === 0) {
+										var vstrong = document.createElement('strong');
+										vstrong.textContent = (label.slice(-1) === ':' ? label : label + ':');
+										vline.appendChild(vstrong);
+										vline.appendChild(document.createTextNode(' ' + String(v20)));
+									} else {
+										vline.appendChild(document.createTextNode(String(v20)));
+									}
+									wrapEl.appendChild(vline);
+								});
+								return;
+							}
 							var val = Array.isArray(d.value) ? d.value.join(', ') : String(d.value == null ? '' : d.value);
 							var line = document.createElement('div');
 							var strongEl = document.createElement('strong');

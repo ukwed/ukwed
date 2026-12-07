@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.601 — 2026-12-08
+
+- Backend rendering change (not CSS): on Forms 10/16, each `fieldname20` (Beverage Options) selection now displays on its own line in entry details — first selection on the labelled line, subsequent selections on following lines; natively rendered details with joined values are split likewise. Plugin bumped to 2.4.601.
+
 ## v2.4.600 — 2026-12-08
 
 - The “Sum” field is now hidden in backend entry details on Forms 10/16 — excluded from the clean populated set and stripped from natively rendered/duplicate detail lines (alongside Unused Field/Hidden/Auxiliary). Plugin bumped to 2.4.600.
