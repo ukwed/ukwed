@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.573 — 2026-12-07
+
+- Invoice No mapping hardened: exact-content matching is now backed up by submission time + IP (+notify-to) matching against other forms, so records whose paid status or edited fields differ from the original still show the correct Form 10 source ID. Plugin bumped to 2.4.573.
+
 ## v2.4.572 — 2026-12-07
 
 - Entries lists: the Invoice No column is now filled with the ID number from the original source form the entry was created from (copied entries map back to their source entry; entries created in the current form show their own ID). Plugin bumped to 2.4.572.
