@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.553
+ * Version:           2.4.554
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.553' );
+define( 'CFFCR_VERSION', '2.4.554' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5811,19 +5811,23 @@ add_action(
 					var content = document.getElementById('wpbody-content') || document.body;
 					content.appendChild(box);
 				}
-				var movedRow = null;
+				var clonedRows = [];
 				var allRows = document.querySelectorAll('table tr');
 				for (var r = 0; r < allRows.length; r++) {
-					var rowText = allRows[r].textContent || '';
-					if (rowText.indexOf('Cloned: Awards Drinks Booking Form') === -1) { continue; }
 					var rowCells = allRows[r].querySelectorAll('td');
-					var has16 = false;
+					if (rowCells.length < 3) { continue; }
+					var isCloned = false;
+					var rowId = 0;
 					for (var c = 0; c < rowCells.length; c++) {
-						if (rowCells[c].textContent.trim() === '16') { has16 = true; break; }
+						var ct = (rowCells[c].textContent || '').trim();
+						if (ct.indexOf('Cloned:') === 0) { isCloned = true; }
+						if (!rowId && /^\d+$/.test(ct)) { rowId = parseInt(ct, 10); }
 					}
-					if (has16) { movedRow = allRows[r]; break; }
+					if (isCloned) { clonedRows.push({ row: allRows[r], id: rowId }); }
 				}
-				if (movedRow) {
+				clonedRows.sort(function (a, b) { return a.id - b.id; });
+				clonedRows.forEach(function (item) {
+					var movedRow = item.row;
 					var clone = movedRow.cloneNode(true);
 					var origInputs = movedRow.querySelectorAll('input');
 					var cloneInputs = clone.querySelectorAll('input');
@@ -5840,14 +5844,14 @@ add_action(
 					wrap.appendChild(miniTable);
 					var inside = box.querySelector('.inside');
 					if (inside) {
-						inside.insertBefore(wrap, inside.firstChild);
+						inside.appendChild(wrap);
 					} else {
 						box.appendChild(wrap);
 					}
 					if (movedRow.parentNode) {
 						movedRow.parentNode.removeChild(movedRow);
 					}
-				}
+				});
 				var countsEl = document.getElementById('cffdr10-counts-data');
 				if (countsEl) {
 					try {
