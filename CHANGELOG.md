@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.580 — 2026-12-07
+
+- The ID/Invoice No search box now sits under the Username filter box on entry lists (instead of at the top of the page). Plugin bumped to 2.4.580.
+
 ## v2.4.579 — 2026-12-07
 
 - New separate **Search by ID or Invoice No** box at the top of Calculated Fields entry lists: type a number and click Search (or press Enter) to display only entries matching either the entry ID or its Invoice No; Clear restores the full list. Calculated Fields’ own Search box is untouched. Plugin bumped to 2.4.579.

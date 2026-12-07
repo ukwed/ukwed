@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.579
+ * Version:           2.4.580
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.579' );
+define( 'CFFCR_VERSION', '2.4.580' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6188,8 +6188,20 @@ add_action(
 					idSearchBox.className = 'postbox';
 					idSearchBox.style.cssText = 'padding:10px 12px;margin:14px 0;';
 					idSearchBox.innerHTML = '<label><strong>Search by ID or Invoice No:</strong> <input type="text" id="cffdr10-id-search-input" size="18"> <button type="button" id="cffdr10-id-search-btn" class="button button-primary" style="margin-right:8px;">Search</button><button type="button" id="cffdr10-id-search-clear" class="button">Clear</button></label>';
-					var idSearchContent = document.getElementById('wpbody-content') || document.body;
-					idSearchContent.insertBefore(idSearchBox, idSearchContent.firstChild);
+					var usernameEl = null;
+					var usernameLen = Infinity;
+					document.querySelectorAll('div,p,label,span,td').forEach(function (el) {
+						var t = el.textContent || '';
+						if (t.toLowerCase().indexOf('username:') === -1) { return; }
+						if (t.length < usernameLen) { usernameLen = t.length; usernameEl = el; }
+					});
+					var usernameAnchor = usernameEl ? (usernameEl.closest('form') || usernameEl.parentElement) : null;
+					if (usernameAnchor) {
+						usernameAnchor.insertAdjacentElement('afterend', idSearchBox);
+					} else {
+						var idSearchContent = document.getElementById('wpbody-content') || document.body;
+						idSearchContent.insertBefore(idSearchBox, idSearchContent.firstChild);
+					}
 
 					var refreshIdSearchMonths = function () {
 						var isMonthRow = function (row) {
