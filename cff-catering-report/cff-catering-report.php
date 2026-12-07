@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.566
+ * Version:           2.4.567
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.566' );
+define( 'CFFCR_VERSION', '2.4.567' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5674,9 +5674,8 @@ function cffdr10_duplicate_form( int $source_id ) {
 	}
 	$source_name = (string) ( $row['form_name'] ?? '' );
 	unset( $row['id'] );
-	if ( 0 !== stripos( $source_name, 'Cloned:' ) ) {
-		$row['form_name'] = 'Cloned: ' . $source_name;
-	}
+	$base_name            = trim( preg_replace( '/^(?:Cloned|Archived):\s*/i', '', $source_name ) );
+	$row['form_name'] = 'Archived: ' . ( '' !== $base_name ? $base_name : $source_name );
 	if ( ! $wpdb->insert( $settings, $row ) ) {
 		return new WP_Error( 'cffdr10_duplicate_failed', 'New form could not be created.' );
 	}
@@ -5728,6 +5727,28 @@ function cffdr10_generate_full_id_backup( int $source_id ) {
 		'source' => $source_id,
 	);
 }
+
+add_action(
+	'admin_init',
+	static function () {
+		if ( get_option( 'cffdr10_renamed_archived_v567' ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		global $wpdb;
+		$settings = $wpdb->prefix . 'cp_calculated_fields_form_settings';
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $settings ) ) === $settings ) {
+			$name16 = (string) $wpdb->get_var( "SELECT form_name FROM `{$settings}` WHERE id = 16" );
+			if ( 0 === stripos( $name16, 'Cloned:' ) ) {
+				$new_name16 = trim( 'Archived: ' . substr( $name16, strlen( 'Cloned:' ) ) );
+				$wpdb->update( $settings, array( 'form_name' => $new_name16 ), array( 'id' => 16 ) );
+			}
+		}
+		update_option( 'cffdr10_renamed_archived_v567', 1, false );
+	}
+);
 
 function cffdr10_render_copy_box(): void {
 	$counts  = cffdr10_form_counts();
@@ -5872,7 +5893,7 @@ add_action(
 					var rowId = 0;
 					for (var c = 0; c < rowCells.length; c++) {
 						var ct = (rowCells[c].textContent || '').trim();
-						if (ct.indexOf('Cloned:') === 0) { isCloned = true; }
+						if (ct.indexOf('Archived:') === 0) { isCloned = true; }
 						if (!rowId && /^\d+$/.test(ct)) { rowId = parseInt(ct, 10); }
 					}
 					if (isCloned) { clonedRows.push({ row: allRows[r], id: rowId }); }
@@ -5890,7 +5911,7 @@ add_action(
 						var isCl = false;
 						for (var c = 0; c < cells.length; c++) {
 							var ct = (cells[c].textContent || '').trim();
-							if (ct.indexOf('Cloned:') === 0) { isCl = true; }
+							if (ct.indexOf('Archived:') === 0) { isCl = true; }
 							if (!rid && /^\d+$/.test(ct)) { rid = parseInt(ct, 10); }
 						}
 						if (!(isCl && keepIds[rid])) { r.parentNode.removeChild(r); }

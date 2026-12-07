@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.567 — 2026-12-07
+
+- Generate Full ID Backup now names the new form **Archived: {old form name}** automatically (no “Cloned:” naming anywhere); the existing Form 16 is renamed the same way on first admin load after upload, and the Archive box relocates Archived: rows. Plugin bumped to 2.4.567.
+
 ## v2.4.566 — 2026-12-07
 
 - Archive box: reduced the top spacing before the grey Backups box and the inner heading, and relabelled that heading from “Generate Full ID Backup” to **Store Old Forms** (button unchanged). Plugin bumped to 2.4.566.
