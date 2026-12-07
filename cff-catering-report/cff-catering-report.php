@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.526
+ * Version:           2.4.527
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.526' );
+define( 'CFFCR_VERSION', '2.4.527' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5189,23 +5189,370 @@ function cffdr_cff_parent_slug(): ?string {
 	return null;
 }
 
+/* -------------------------------------------------------------------------
+ * Archive ID 10: raw Calculated Fields Form 10 entry export, archived
+ * yearly in CFF's own format (every field, exactly as submitted).
+ * ---------------------------------------------------------------------- */
+
+function cffdr10_archive_dir(): string {
+	$dir = cffcr_base_dir() . '/archive-calculated-fields-id-10';
+	if ( ! is_dir( $dir ) ) {
+		wp_mkdir_p( $dir );
+	}
+	if ( is_dir( $dir ) && ! file_exists( $dir . '/index.php' ) ) {
+		@file_put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n" );
+	}
+	return $dir;
+}
+
+function cffdr10_files(): array {
+	$dir = cffcr_base_dir();
+	return array(
+		'csv'  => array(
+			'path'  => $dir . '/calculated-fields-id-10-entries.csv',
+			'label' => 'Calculated Fields ID 10 entries (CSV)',
+			'mime'  => 'text/csv; charset=utf-8',
+			'ext'   => 'csv',
+		),
+		'xlsx' => array(
+			'path'  => $dir . '/calculated-fields-id-10-entries.xlsx',
+			'label' => 'Calculated Fields ID 10 entries (Excel)',
+			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			'ext'   => 'xlsx',
+		),
+	);
+}
+
+function cffdr10_archive_files( string $year = '2026' ): array {
+	$out  = array();
+	$year = cffdr_archive_year( $year );
+	$dir  = cffdr10_archive_dir();
+	foreach ( cffdr10_files() as $key => $file ) {
+		$out[ $year . '-' . $key ] = array(
+			'path'  => $dir . '/' . $year . '-' . basename( $file['path'] ),
+			'label' => $file['label'],
+			'mime'  => $file['mime'],
+			'ext'   => $file['ext'],
+		);
+	}
+	return $out;
+}
+
+function cffdr10_archive_years(): array {
+	$dir   = cffdr10_archive_dir();
+	$years = array();
+	if ( is_dir( $dir ) ) {
+		$names = scandir( $dir );
+		if ( is_array( $names ) ) {
+			foreach ( $names as $name ) {
+				if ( preg_match( '/^(\d{4})-/', $name, $m ) ) {
+					$years[] = $m[1];
+				}
+			}
+		}
+	}
+	$years = array_values( array_unique( $years ) );
+	sort( $years, SORT_STRING );
+	return $years;
+}
+
+function cffdr10_next_archive_year(): string {
+	$years = cffdr10_archive_years();
+	if ( empty( $years ) ) {
+		return cffdr_archive_year( function_exists( 'current_time' ) ? current_time( 'Y' ) : date( 'Y' ) );
+	}
+	return cffdr_archive_year( (string) ( max( array_map( 'intval', $years ) ) + 1 ) );
+}
+
+function cffdr10_resolve_file_key( string $key ): ?array {
+	$files = cffdr10_files();
+	if ( isset( $files[ $key ] ) ) {
+		return $files[ $key ];
+	}
+	if ( preg_match( '/^(\d{4})-(.+)$/', $key, $m ) ) {
+		$base_key = $m[2];
+		if ( isset( $files[ $base_key ] ) ) {
+			$year = cffdr_archive_year( $m[1] );
+			return array(
+				'path'  => cffdr10_archive_dir() . '/' . $year . '-' . basename( $files[ $base_key ]['path'] ),
+				'label' => $files[ $base_key ]['label'],
+				'mime'  => $files[ $base_key ]['mime'],
+				'ext'   => $files[ $base_key ]['ext'],
+			);
+		}
+	}
+	return null;
+}
+
+function cffdr10_download_url( string $key ): string {
+	return add_query_arg(
+		array(
+			'action'   => 'cffdr10_download',
+			'file'     => $key,
+			'_wpnonce' => wp_create_nonce( 'cffdr10_download' ),
+		),
+		admin_url( 'admin-post.php' )
+	);
+}
+
+function cffdr10_flatten_value( $value ): string {
+	if ( is_array( $value ) || is_object( $value ) ) {
+		$parts = array();
+		foreach ( (array) $value as $item ) {
+			$text = cffdr10_flatten_value( $item );
+			if ( '' !== $text ) {
+				$parts[] = $text;
+			}
+		}
+		return implode( ', ', $parts );
+	}
+	return cffcr_clean( $value );
+}
+
+/**
+ * Raw CFF export shape: entry meta columns, then one column per CFF field
+ * (fieldname…) in field order, values exactly as submitted.
+ *
+ * @return array{0: array<int,string>, 1: array<int,array<int,string>>}
+ */
+function cffdr10_raw_export( array $entries ): array {
+	$entries = array_values(
+		array_filter(
+			$entries,
+			static function ( $entry ) {
+				if ( 'trash' === strtolower( (string) ( $entry['status'] ?? '' ) ) ) {
+					return false;
+				}
+				return empty( $entry['deleted'] ) && empty( $entry['trash'] );
+			}
+		)
+	);
+	usort(
+		$entries,
+		static function ( $a, $b ) {
+			return ( (int) ( $a['id'] ?? 0 ) ) <=> ( (int) ( $b['id'] ?? 0 ) );
+		}
+	);
+
+	$meta_defs = array(
+		'id'            => 'Entry ID',
+		'date'          => 'Date Created',
+		'price'         => 'Price',
+		'payment_status' => 'Payment Status',
+		'email_address' => 'Email Address',
+		'form_name'     => 'Form Name',
+	);
+	$meta_keys = array();
+	foreach ( $meta_defs as $meta_key => $meta_label ) {
+		foreach ( $entries as $entry ) {
+			if ( array_key_exists( $meta_key, $entry ) ) {
+				$meta_keys[] = $meta_key;
+				break;
+			}
+		}
+	}
+
+	$detail_labels = array();
+	foreach ( $entries as $entry ) {
+		foreach ( (array) ( $entry['details'] ?? array() ) as $detail ) {
+			if ( ! is_array( $detail ) || ! isset( $detail['name'] ) ) {
+				continue;
+			}
+			$name = (string) $detail['name'];
+			if ( ! isset( $detail_labels[ $name ] ) ) {
+				$label = '';
+				foreach ( array( 'label', 'title', 'field_label' ) as $label_key ) {
+					if ( ! empty( $detail[ $label_key ] ) ) {
+						$label = (string) $detail[ $label_key ];
+						break;
+					}
+				}
+				$detail_labels[ $name ] = '' !== trim( $label ) ? trim( $label ) : $name;
+			}
+		}
+	}
+	$detail_names = array_keys( $detail_labels );
+	usort( $detail_names, 'strnatcmp' );
+
+	$headers = array();
+	foreach ( $meta_keys as $meta_key ) {
+		$headers[] = $meta_defs[ $meta_key ];
+	}
+	foreach ( $detail_names as $detail_name ) {
+		$headers[] = $detail_labels[ $detail_name ];
+	}
+
+	$rows = array();
+	foreach ( $entries as $entry ) {
+		$detail_values = array();
+		foreach ( (array) ( $entry['details'] ?? array() ) as $detail ) {
+			if ( is_array( $detail ) && isset( $detail['name'] ) && ! array_key_exists( (string) $detail['name'], $detail_values ) ) {
+				$detail_values[ (string) $detail['name'] ] = $detail['value'] ?? '';
+			}
+		}
+
+		$row = array();
+		foreach ( $meta_keys as $meta_key ) {
+			$value = $entry[ $meta_key ] ?? '';
+			if ( 'date' === $meta_key && is_numeric( $value ) && (int) $value > 0 ) {
+				$value = wp_date( 'Y-m-d H:i:s', (int) $value );
+			}
+			$row[] = cffdr10_flatten_value( $value );
+		}
+		foreach ( $detail_names as $detail_name ) {
+			$row[] = cffdr10_flatten_value( $detail_values[ $detail_name ] ?? '' );
+		}
+		$rows[] = $row;
+	}
+
+	return array( $headers, $rows );
+}
+
+function cffdr10_generate( string $archive_year = '2026' ) {
+	$entries = cffcr_fetch_entries( 10 );
+	if ( is_wp_error( $entries ) ) {
+		return $entries;
+	}
+	if ( empty( $entries ) ) {
+		return new WP_Error( 'cffdr10_no_entries', 'No entries were returned for Calculated Fields Form 10.' );
+	}
+
+	list( $headers, $rows ) = cffdr10_raw_export( $entries );
+	$files    = cffdr10_files();
+	$warnings = array();
+
+	try {
+		cffcr_write_file( $files['csv']['path'], cffcr_csv( $rows, $headers ) );
+	} catch ( Exception $e ) {
+		return new WP_Error( 'cffdr10_write_failed', $e->getMessage() );
+	}
+
+	try {
+		$columns = array();
+		foreach ( $headers as $header ) {
+			$columns[] = array(
+				'header' => $header,
+				'width'  => max( 14, min( 45, strlen( (string) $header ) + 2 ) ),
+			);
+		}
+		cffcr_write_xlsx(
+			$files['xlsx']['path'],
+			array(
+				array(
+					'name'    => 'ID 10',
+					'columns' => $columns,
+					'rows'    => array_map(
+						static function ( $row ) {
+							return array_map(
+								static function ( $cell ) {
+									return cffcr_cell( $cell );
+								},
+								$row
+							);
+						},
+						$rows
+					),
+					'filter'  => true,
+				),
+			)
+		);
+	} catch ( Exception $e ) {
+		$warnings[] = 'Excel workbook not written: ' . $e->getMessage();
+	}
+
+	$year = cffdr_archive_year( $archive_year );
+	$dir  = cffdr10_archive_dir();
+	foreach ( $files as $file ) {
+		$target = $dir . '/' . $year . '-' . basename( $file['path'] );
+		if ( ! file_exists( $target ) && is_readable( $file['path'] ) ) {
+			@copy( $file['path'], $target );
+		}
+	}
+
+	return array(
+		'entries'  => count( $rows ),
+		'warnings' => $warnings,
+	);
+}
+
+add_action(
+	'admin_post_cffdr10_download',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'You do not have permission to do that.' );
+		}
+		check_admin_referer( 'cffdr10_download' );
+
+		$key  = sanitize_key( wp_unslash( $_GET['file'] ?? '' ) );
+		$file = cffdr10_resolve_file_key( $key );
+		if ( null === $file || ! is_readable( $file['path'] ) ) {
+			wp_die( 'File not generated yet.', 'Archive ID 10', array( 'response' => 404 ) );
+		}
+		cffcr_send_file( $file, false );
+	}
+);
+
+add_action(
+	'admin_post_cffdr10_archive_create',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'You do not have permission to do that.' );
+		}
+		check_admin_referer( 'cffdr10_archive_create' );
+
+		$year          = isset( $_POST['cffdr10_archive_year'] ) ? sanitize_text_field( wp_unslash( $_POST['cffdr10_archive_year'] ) ) : '';
+		$year          = cffdr_archive_year( $year );
+		$exists_before = in_array( $year, cffdr10_archive_years(), true );
+		$result        = cffdr10_generate( $year );
+		$exists_after  = in_array( $year, cffdr10_archive_years(), true );
+
+		if ( is_wp_error( $result ) ) {
+			$notice = array(
+				'type'    => 'error',
+				'message' => $year . ' archive not created: ' . $result->get_error_message(),
+			);
+		} elseif ( $exists_after && ! $exists_before ) {
+			$notice = array(
+				'type'    => 'success',
+				'message' => $year . ' archive created. Those files will not be updated by future refreshes.',
+			);
+		} elseif ( $exists_after ) {
+			$notice = array(
+				'type'    => 'success',
+				'message' => $year . ' archive already exists and was left unchanged.',
+			);
+		} else {
+			$notice = array(
+				'type'    => 'error',
+				'message' => $year . ' archive was not created. Try again.',
+			);
+		}
+
+		set_transient( 'cffdr10_notice_' . get_current_user_id(), $notice, 120 );
+
+		wp_safe_redirect( admin_url( 'admin.php?page=cff-archive-id-10' ) );
+		exit;
+	}
+);
+
 function cffdr_render_archive_id10_page(): void {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		wp_die( 'You do not have permission to view this page.' );
 	}
 
-	$notice = get_transient( 'cffdr_notice_' . get_current_user_id() );
+	$notice = get_transient( 'cffdr10_notice_' . get_current_user_id() );
 	if ( $notice ) {
-		delete_transient( 'cffdr_notice_' . get_current_user_id() );
+		delete_transient( 'cffdr10_notice_' . get_current_user_id() );
 	}
 
-	$archive_years     = cffdr_archive_years();
-	$next_archive_year = cffdr_next_archive_year();
+	$archive_years     = cffdr10_archive_years();
+	$next_archive_year = cffdr10_next_archive_year();
+	$files             = cffdr10_files();
 
 	?>
 	<div class="wrap cffcr">
 		<h1>Archive ID 10</h1>
-		<p class="cffcr-muted">Frozen yearly archives for Calculated Fields Form ID 10 (Drinks Orders) — the same files as the Drinks Report archive.</p>
+		<p class="cffcr-muted">Frozen yearly archives of the raw Calculated Fields Form ID 10 entry export — every CFF field in CFF's own format, exactly as submitted, with no Drinks Report processing.</p>
 
 		<?php if ( is_array( $notice ) ) : ?>
 			<div class="notice notice-<?php echo esc_attr( $notice['type'] ); ?> is-dismissible">
@@ -5213,18 +5560,41 @@ function cffdr_render_archive_id10_page(): void {
 			</div>
 		<?php endif; ?>
 
+		<h2>Files</h2>
+		<table class="widefat striped cffcr-files">
+			<tbody>
+			<?php foreach ( $files as $key => $file ) : ?>
+				<?php
+				$exists = is_readable( $file['path'] );
+				$when   = $exists ? wp_date( 'j M Y, H:i', filemtime( $file['path'] ) ) : '';
+				$size   = $exists ? size_format( filesize( $file['path'] ) ) : '';
+				?>
+				<tr>
+					<td><strong><?php echo esc_html( $file['label'] ); ?></strong></td>
+					<td><?php echo $exists ? esc_html( $when ) : '<span class="cffcr-muted">not generated yet</span>'; ?></td>
+					<td><?php echo $exists ? esc_html( $size ) : ''; ?></td>
+					<td>
+						<?php if ( $exists ) : ?>
+							<a class="button button-small" href="<?php echo esc_url( cffdr10_download_url( $key ) ); ?>">Download</a>
+						<?php endif; ?>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+
 		<h2>Archive</h2>
 		<div class="cffcr-card cffcr-archive" style="margin-top:14px;">
 			<?php if ( empty( $archive_years ) ) : ?>
-				<p class="cffcr-muted" style="margin-bottom:12px;">No archived reports yet. Use the button below to create the <?php echo esc_html( $next_archive_year ); ?> archive.</p>
+				<p class="cffcr-muted" style="margin-bottom:12px;">No archived exports yet. Use the button below to create the <?php echo esc_html( $next_archive_year ); ?> archive.</p>
 			<?php else : ?>
 				<?php $archive_first = true; ?>
 				<?php foreach ( $archive_years as $archive_year ) : ?>
-					<?php $archive_files = cffdr_archive_files( $archive_year ); ?>
+					<?php $archive_files = cffdr10_archive_files( $archive_year ); ?>
 					<h3 style="margin:<?php echo $archive_first ? '0' : '18px'; ?> 0 6px;font-size:13px;"><?php echo esc_html( $archive_year ); ?> Archive Information</h3>
 					<?php $archive_first = false; ?>
 					<p class="cffcr-muted">Frozen copies of the files above, saved in the archive folder. They are not updated by future refreshes.</p>
-					<p class="cffcr-muted" style="margin:0 0 12px;">Archive folder on this server: <code><?php echo esc_html( cffdr_archive_dir() ); ?></code></p>
+					<p class="cffcr-muted" style="margin:0 0 12px;">Archive folder on this server: <code><?php echo esc_html( cffdr10_archive_dir() ); ?></code></p>
 					<table class="widefat striped cffcr-files" style="margin-top:8px;">
 						<tbody>
 						<?php foreach ( $archive_files as $archive_key => $archive_file ) : ?>
@@ -5242,10 +5612,7 @@ function cffdr_render_archive_id10_page(): void {
 								<td><?php echo esc_html( $archive_size ); ?></td>
 								<td>
 									<?php if ( $archive_exists ) : ?>
-										<a class="button button-small" href="<?php echo esc_url( cffdr_download_url( $archive_key ) ); ?>">Download</a>
-										<?php if ( 'html' === $archive_file['ext'] ) : ?>
-											<a class="button button-small" href="<?php echo esc_url( cffdr_download_url( $archive_key, true ) ); ?>" target="_blank" rel="noopener">Open in new tab</a>
-										<?php endif; ?>
+										<a class="button button-small" href="<?php echo esc_url( cffdr10_download_url( $archive_key ) ); ?>">Download</a>
 									<?php endif; ?>
 								</td>
 							</tr>
@@ -5256,12 +5623,12 @@ function cffdr_render_archive_id10_page(): void {
 			<?php endif; ?>
 
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="cffdr_archive_create">
-				<?php wp_nonce_field( 'cffdr_archive_create' ); ?>
-				<input type="hidden" name="cffdr_archive_year" value="<?php echo esc_attr( $next_archive_year ); ?>">
+				<input type="hidden" name="action" value="cffdr10_archive_create">
+				<?php wp_nonce_field( 'cffdr10_archive_create' ); ?>
+				<input type="hidden" name="cffdr10_archive_year" value="<?php echo esc_attr( $next_archive_year ); ?>">
 				<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:14px 0 0;">
 					<button type="submit" class="button button-primary" style="flex:0 0 auto;">Generate New Archive</button>
-					<p class="cffcr-muted" style="margin:0;flex:1 1 260px;">Press the button to generate a new Archive record for each year when you are ready to save the existing entry.</p>
+					<p class="cffcr-muted" style="margin:0;flex:1 1 260px;">Press the button to export the current Calculated Fields Form 10 entries and save them as the <?php echo esc_html( $next_archive_year ); ?> archive.</p>
 				</div>
 			</form>
 		</div>

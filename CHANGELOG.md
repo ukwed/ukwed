@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.527 — 2026-12-07
+
+- Corrected Archive ID 10 (from direct user clarification): the submenu page now stores the **raw Calculated Fields Form ID 10 entry export** — every CFF field in CFF’s own format, exactly as submitted, with no Drinks Report processing or excluded-ID filtering (trashed records still skipped). Working files `calculated-fields-id-10-entries.csv/.xlsx` are generated on demand and frozen into `archive-calculated-fields-id-10/` with the usual `YYYY-` prefix via Generate New Archive. Plugin bumped to 2.4.527.
+
 ## v2.4.526 — 2026-12-07
 
 - Added an **Archive ID 10** submenu item under the Calculated Fields Form menu (parent slug detected by menu title at late admin_menu priority). The page shows the Archive box for Calculated Fields Form ID 10 (Drinks Orders): per-year frozen downloads, the archive folder path below the frozen-copies sentence, and the existing Generate New Archive action. Plugin bumped to 2.4.526.
