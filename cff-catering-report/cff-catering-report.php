@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.544
+ * Version:           2.4.545
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.544' );
+define( 'CFFCR_VERSION', '2.4.545' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5413,13 +5413,21 @@ add_action(
 					'message' => 'Backup not generated: ' . $result->get_error_message(),
 				);
 			} else {
+				$cffdr10_done = (array) get_option( 'cffdr10_backup_done', array() );
+				$cffdr10_done[ (int) $result['source'] ] = current_time( 'mysql' );
+				update_option( 'cffdr10_backup_done', $cffdr10_done, false );
 				$notice = array(
 					'type'    => 'success',
 					'message' => 'Backup generated: ' . (int) $result['count'] . ' records from Form ' . (int) $result['source'] . ' saved as ' . $result['backup'] . '.',
 				);
 			}
 		} else {
-			$result = cffdr10_copy_records( $source_id, $target_id );
+			$cffdr10_backup_done = (array) get_option( 'cffdr10_backup_done', array() );
+			if ( empty( $cffdr10_backup_done[ $source_id ] ) ) {
+				$result = new WP_Error( 'cffdr10_backup_required', 'Generate Backup for Form ' . $source_id . ' first (Step 1), then copy records (Step 2).' );
+			} else {
+				$result = cffdr10_copy_records( $source_id, $target_id );
+			}
 			if ( is_wp_error( $result ) ) {
 				$notice = array(
 					'type'    => 'error',
@@ -5644,39 +5652,56 @@ function cffdr10_render_copy_box(): void {
 	?>
 	<div id="cffdr10-copy-box" class="postbox" style="display:none;margin-top:20px;">
 		<h3 class="hndle" id="cffdr10-archive-heading" style="padding:8px 12px;border-bottom:1px solid #ccd0d4;margin:0;font-size:14px;">Archive</h3>
-		<div class="inside" style="padding:12px;">
+				<div class="inside" style="padding:12px;">
 			<?php
-			$cffdr10_forms  = cffdr10_forms_list();
-			$cffdr10_counts = cffdr10_all_form_counts();
+			$cffdr10_forms   = cffdr10_forms_list();
+			$cffdr10_counts  = cffdr10_all_form_counts();
 			$cffdr10_backups = cffdr10_backup_files();
+			$cffdr10_repair  = (array) get_option( 'cffdr10_pdf_repair_summary', array() );
 			?>
 			<script type="application/json" id="cffdr10-counts-data"><?php echo wp_json_encode( $cffdr10_counts ); ?></script>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('Use the selected source and target forms? A backup of the source records is saved first. Copying cannot be repeated for the same pair.');">
+
+			<p style="margin:0 0 8px;"><strong>Step 1 &mdash; Generate Backup</strong></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="cffdr10_copy16">
 				<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
-				<p><label>From form: <select id="cffdr10-source" name="cffdr10_source">
+				<input type="hidden" name="cffdr10_op" value="backup">
+				<p><label>Select form to copy from: <select id="cffdr10-source-backup" name="cffdr10_source">
 					<?php foreach ( $cffdr10_forms as $cffdr10_form_id => $cffdr10_form_name ) : ?>
 						<option value="<?php echo (int) $cffdr10_form_id; ?>"<?php selected( 10 === (int) $cffdr10_form_id ); ?>><?php echo (int) $cffdr10_form_id; ?> - <?php echo esc_html( $cffdr10_form_name ); ?></option>
 					<?php endforeach; ?>
-				</select></label> <span id="cffdr10-source-count">(<?php echo (int) ( $cffdr10_counts[10] ?? 0 ); ?> entries)</span></p>
+				</select></label> <span id="cffdr10-source-backup-count">(<?php echo (int) ( $cffdr10_counts[10] ?? 0 ); ?> entries)</span></p>
+				<p style="margin:0;"><button type="submit" class="button button-primary">Generate Backup</button></p>
+			</form>
+			<?php if ( ! empty( $cffdr10_backups ) ) : ?>
+				<p style="color:#646970;">Backups on server: <?php foreach ( array_slice( $cffdr10_backups, 0, 5 ) as $cffdr10_backup_name ) : ?><a href="<?php echo esc_url( cffdr10_backup_download_url( $cffdr10_backup_name ) ); ?>"><?php echo esc_html( $cffdr10_backup_name ); ?></a> &middot; <?php endforeach; ?></p>
+			<?php endif; ?>
+
+			<hr style="margin:14px 0;">
+
+			<p style="margin:0 0 8px;"><strong>Step 2 &mdash; Copy records</strong></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('Copy all records from the selected source form into the selected target form? A backup will be saved first. This cannot be repeated for the same pair.');">
+				<input type="hidden" name="action" value="cffdr10_copy16">
+				<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
+				<input type="hidden" name="cffdr10_op" value="copy">
+				<p><label>Copy from: <select id="cffdr10-source-copy" name="cffdr10_source">
+					<?php foreach ( $cffdr10_forms as $cffdr10_form_id => $cffdr10_form_name ) : ?>
+						<option value="<?php echo (int) $cffdr10_form_id; ?>"<?php selected( 10 === (int) $cffdr10_form_id ); ?>><?php echo (int) $cffdr10_form_id; ?> - <?php echo esc_html( $cffdr10_form_name ); ?></option>
+					<?php endforeach; ?>
+				</select></label> <span id="cffdr10-source-copy-count">(<?php echo (int) ( $cffdr10_counts[10] ?? 0 ); ?> entries)</span></p>
 				<p><label>To form: <select id="cffdr10-target" name="cffdr10_target">
 					<?php foreach ( $cffdr10_forms as $cffdr10_form_id => $cffdr10_form_name ) : ?>
 						<option value="<?php echo (int) $cffdr10_form_id; ?>"<?php selected( 16 === (int) $cffdr10_form_id ); ?>><?php echo (int) $cffdr10_form_id; ?> - <?php echo esc_html( $cffdr10_form_name ); ?></option>
 					<?php endforeach; ?>
 				</select></label> <span id="cffdr10-target-count">(<?php echo (int) ( $cffdr10_counts[16] ?? 0 ); ?> entries)</span></p>
-				<p style="color:#646970;">Duplicate a form in the list above first, then copy its records here to the new form ID. The target form must have identical fields and no entries yet. A backup of the source records is saved on the server before copying. Copying runs once per source-to-target pair.</p>
-				<p style="margin:0;"><button type="submit" name="cffdr10_op" value="backup" class="button">Generate Backup</button> <button type="submit" name="cffdr10_op" value="copy" class="button button-primary">Copy records to target form</button></p>
+				<p style="color:#646970;">Duplicate a form in the list above first, then copy its records here to the new form ID. The target form must have identical fields and no entries yet. Copying runs once per source-to-target pair, and needs a Step 1 backup of the source form first.</p>
+				<p style="margin:0;"><button type="submit" class="button button-primary">Copy records to target form</button></p>
 			</form>
-			<?php if ( ! empty( $cffdr10_backups ) ) : ?>
-				<p style="color:#646970;">Backups on server: <?php foreach ( array_slice( $cffdr10_backups, 0, 5 ) as $cffdr10_backup_name ) : ?><a href="<?php echo esc_url( cffdr10_backup_download_url( $cffdr10_backup_name ) ); ?>"><?php echo esc_html( $cffdr10_backup_name ); ?></a> &middot; <?php endforeach; ?></p>
-			<?php endif; ?>
-			<?php $cffdr10_repair = (array) get_option( 'cffdr10_pdf_repair_summary', array() ); ?>
+
 			<?php if ( ! empty( $cffdr10_repair ) ) : ?>
 				<p style="color:#646970;">PDF links repaired &mdash; template rows copied: <?php echo (int) ( $cffdr10_repair['pdf_config_copied'] ?? 0 ); ?> &middot; PDF files copied: <?php echo (int) ( $cffdr10_repair['files_copied'] ?? 0 ); ?> &middot; already present: <?php echo (int) ( $cffdr10_repair['files_present'] ?? 0 ); ?> &middot; originals not on server: <?php echo (int) ( $cffdr10_repair['files_missing'] ?? 0 ); ?></p>
 			<?php endif; ?>
-
-
-		</div>
+</div>
 	</div>
 	<?php
 }
@@ -5767,18 +5792,22 @@ add_action(
 			if (countsEl) {
 				try {
 					var countsData = JSON.parse(countsEl.textContent || '{}');
-					var updCounts = function () {
-						var s = document.getElementById('cffdr10-source');
-						var t = document.getElementById('cffdr10-target');
-						var sc = document.getElementById('cffdr10-source-count');
-						var tc = document.getElementById('cffdr10-target-count');
-						if (s && sc) { sc.textContent = '(' + (countsData[s.value] || 0) + ' entries)'; }
-						if (t && tc) { tc.textContent = '(' + (countsData[t.value] || 0) + ' entries)'; }
+					var setCount = function (selectId, spanId) {
+						var sel = document.getElementById(selectId);
+						var span = document.getElementById(spanId);
+						if (sel && span) { span.textContent = '(' + (countsData[sel.value] || 0) + ' entries)'; }
 					};
-					var sSel = document.getElementById('cffdr10-source');
-					var tSel = document.getElementById('cffdr10-target');
-					if (sSel) { sSel.addEventListener('change', updCounts); }
-					if (tSel) { tSel.addEventListener('change', updCounts); }
+					var updCounts = function () {
+						setCount('cffdr10-source-backup', 'cffdr10-source-backup-count');
+						setCount('cffdr10-source-copy', 'cffdr10-source-copy-count');
+						setCount('cffdr10-target', 'cffdr10-target-count');
+					};
+					var backupSel = document.getElementById('cffdr10-source-backup');
+					var copySel = document.getElementById('cffdr10-source-copy');
+					var targetSel = document.getElementById('cffdr10-target');
+					if (backupSel) { backupSel.addEventListener('change', function () { if (copySel) { copySel.value = backupSel.value; } updCounts(); }); }
+					if (copySel) { copySel.addEventListener('change', function () { if (backupSel) { backupSel.value = copySel.value; } updCounts(); }); }
+					if (targetSel) { targetSel.addEventListener('change', updCounts); }
 					updCounts();
 				} catch (e) {}
 			}
