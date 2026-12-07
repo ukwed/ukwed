@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.584
+ * Version:           2.4.585
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.584' );
+define( 'CFFCR_VERSION', '2.4.585' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6187,7 +6187,7 @@ add_action(
 					idSearchBox.id = 'cffdr10-id-search-box';
 					idSearchBox.className = 'postbox';
 					idSearchBox.style.cssText = 'padding:10px 12px;margin:14px 0;';
-					idSearchBox.innerHTML = '<label><strong style="margin-right:6px;">Search by ID or Invoice No:</strong><input type="text" id="cffdr10-id-search-input" size="18" style="margin-right:6px;"> <button type="button" id="cffdr10-id-search-btn" class="button button-primary" style="margin-right:8px;">Search</button><button type="button" id="cffdr10-id-search-clear" class="button">Clear</button><br></label>';
+					idSearchBox.innerHTML = '<button type="button" id="cffdr10-id-search-btn" class="button button-primary" style="margin-right:8px;">Search</button><button type="button" id="cffdr10-id-search-clear" class="button" style="margin-right:8px;">Clear</button><label><strong style="margin-right:6px;">Search by ID or Invoice No:</strong><input type="text" id="cffdr10-id-search-input" size="22"></label>';
 					var resetBtn = null;
 					document.querySelectorAll('button, input[type="submit"], input[type="button"], a').forEach(function (btn) {
 						if (resetBtn) { return; }
@@ -6196,7 +6196,7 @@ add_action(
 					});
 					if (resetBtn) {
 						idSearchBox.className = '';
-						idSearchBox.style.cssText = 'display:inline-flex;align-items:center;gap:6px;margin:0 0 0 12px;padding:0;border:0;background:transparent;vertical-align:middle;';
+						idSearchBox.style.cssText = 'display:inline-flex;align-items:center;gap:6px;float:right;margin:0 0 0 auto;padding:0;border:0;background:transparent;vertical-align:middle;';
 						resetBtn.insertAdjacentElement('afterend', idSearchBox);
 					} else {
 						var usernameEl = null;
