@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.576 — 2026-12-07
+
+- Entries lists: the Search box now also searches by entry ID or Invoice No — typing a number and filtering shows only the matching record(s) (clearing the number restores the list; text searches still go through Calculated Fields as normal). Plugin bumped to 2.4.576.
+
 ## v2.4.575 — 2026-12-07
 
 - Invoice No matching fixed for the first Form 16 record: time+IP matching across all forms is now the primary pass (earliest matching entry wins), so a copied record whose data/paid status changed no longer self-matches and blocks the fallback. Detail fill now re-checks after a short delay to avoid duplicating CFF’s own rendered details, and Hidden/Auxiliary lines are stripped from native detail cells too. Plugin bumped to 2.4.575.
