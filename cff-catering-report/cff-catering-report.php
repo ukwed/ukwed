@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.546
+ * Version:           2.4.547
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.546' );
+define( 'CFFCR_VERSION', '2.4.547' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5665,12 +5665,12 @@ function cffdr10_render_copy_box(): void {
 				<input type="hidden" name="action" value="cffdr10_copy16">
 				<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
 				<input type="hidden" name="cffdr10_op" value="backup">
-				<p style="margin:0;"><label>Form to copy from: <select id="cffdr10-source-backup" name="cffdr10_source">
+				<p style="margin:0 0 8px;"><label>Form to copy from: <select id="cffdr10-source-backup" name="cffdr10_source">
 					<?php foreach ( $cffdr10_forms as $cffdr10_form_id => $cffdr10_form_name ) : ?>
 						<option value="<?php echo (int) $cffdr10_form_id; ?>"<?php selected( 10 === (int) $cffdr10_form_id ); ?>><?php echo (int) $cffdr10_form_id; ?> - <?php echo esc_html( $cffdr10_form_name ); ?></option>
 					<?php endforeach; ?>
 				</select></label> <span id="cffdr10-source-backup-count" style="color:#646970;">(<?php echo (int) ( $cffdr10_counts[10] ?? 0 ); ?> entries)</span>
-				<button type="submit" class="button button-primary">Generate Backup</button></p>
+				<button type="submit" class="button button-primary" style="margin-right:8px;">Generate Backup</button></p>
 			</form>
 			<?php if ( ! empty( $cffdr10_backups ) ) : ?>
 				<p style="color:#646970;margin:8px 0 0;">Backups: <?php foreach ( array_slice( $cffdr10_backups, 0, 5 ) as $cffdr10_backup_name ) : ?><a href="<?php echo esc_url( cffdr10_backup_download_url( $cffdr10_backup_name ) ); ?>"><?php echo esc_html( $cffdr10_backup_name ); ?></a> &middot; <?php endforeach; ?></p>
@@ -5685,12 +5685,12 @@ function cffdr10_render_copy_box(): void {
 				<input type="hidden" name="cffdr10_op" value="copy">
 				<input type="hidden" id="cffdr10-source-copy-hidden" name="cffdr10_source" value="10">
 				<p style="margin:0 0 8px;">Copy from: <strong id="cffdr10-copy-from-label">10 - Awards Drinks Booking Form</strong> <span id="cffdr10-copy-from-count" style="color:#646970;">(<?php echo (int) ( $cffdr10_counts[10] ?? 0 ); ?> entries)</span></p>
-				<p style="margin:0;"><label>To form: <select id="cffdr10-target" name="cffdr10_target">
+				<p style="margin:0 0 8px;"><label>To form: <select id="cffdr10-target" name="cffdr10_target">
 					<?php foreach ( $cffdr10_forms as $cffdr10_form_id => $cffdr10_form_name ) : ?>
 						<option value="<?php echo (int) $cffdr10_form_id; ?>"<?php selected( 16 === (int) $cffdr10_form_id ); ?>><?php echo (int) $cffdr10_form_id; ?> - <?php echo esc_html( $cffdr10_form_name ); ?></option>
 					<?php endforeach; ?>
 				</select></label> <span id="cffdr10-target-count" style="color:#646970;">(<?php echo (int) ( $cffdr10_counts[16] ?? 0 ); ?> entries)</span>
-				<button type="submit" class="button button-primary">Copy records</button></p>
+				<button type="submit" class="button button-primary" style="margin-right:8px;">Copy records</button></p>
 				<p style="color:#646970;margin:8px 0 0;">Target must be a duplicate with identical fields and no entries yet.</p>
 			</form>
 </div>
