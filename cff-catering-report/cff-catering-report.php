@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.555
+ * Version:           2.4.556
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.555' );
+define( 'CFFCR_VERSION', '2.4.556' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5735,32 +5735,40 @@ function cffdr10_render_copy_box(): void {
 	?>
 	<div id="cffdr10-copy-box" class="postbox" style="display:none;margin-top:20px;">
 		<h3 class="hndle" id="cffdr10-archive-heading" style="padding:8px 12px;border-bottom:1px solid #ccd0d4;margin:0;font-size:14px;">Archive</h3>
-				<div class="inside" style="padding:12px;">
+						<div class="inside" style="padding:12px;">
 			<?php
 			$cffdr10_forms   = cffdr10_forms_list();
 			$cffdr10_counts  = cffdr10_all_form_counts();
 			$cffdr10_backups = cffdr10_backup_files();
 			?>
 			<script type="application/json" id="cffdr10-counts-data"><?php echo wp_json_encode( $cffdr10_counts ); ?></script>
-
-			<p style="margin:0 0 8px;"><strong>Generate Full ID Backup</strong></p>
-			<p style="color:#646970;margin:0 0 8px;">Duplicates the selected form with a new ID including copies of all records (and PDFs) automatically.</p>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="cffdr10_copy16">
-				<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
-				<input type="hidden" name="cffdr10_op" value="fullid">
-				<p style="margin:0 0 8px;"><label>Form to copy from: <select id="cffdr10-source-backup" name="cffdr10_source">
-					<?php foreach ( $cffdr10_forms as $cffdr10_form_id => $cffdr10_form_name ) : ?>
-						<option value="<?php echo (int) $cffdr10_form_id; ?>"<?php selected( 10 === (int) $cffdr10_form_id ); ?>><?php echo (int) $cffdr10_form_id; ?> - <?php echo esc_html( $cffdr10_form_name ); ?></option>
-					<?php endforeach; ?>
-				</select></label> <span id="cffdr10-source-backup-count" style="color:#646970;">(<?php echo (int) ( $cffdr10_counts[10] ?? 0 ); ?> entries)</span>
-				<button type="submit" class="button button-primary" style="margin-right:8px;">Generate Full ID Backup</button></p>
-			</form>
-			<?php if ( ! empty( $cffdr10_backups ) ) : ?>
-				<p style="color:#646970;margin:8px 0 0;">Backups: <?php foreach ( array_slice( $cffdr10_backups, 0, 5 ) as $cffdr10_backup_name ) : ?><a href="<?php echo esc_url( cffdr10_backup_download_url( $cffdr10_backup_name ) ); ?>"><?php echo esc_html( $cffdr10_backup_name ); ?></a> &middot; <?php endforeach; ?></p>
-			<?php endif; ?>
-
-
+			<div style="display:flex;gap:16px;flex-wrap:wrap;">
+				<div style="flex:1 1 320px;min-width:0;">
+					<p style="margin:0 0 8px;"><strong>Generate Full ID Backup</strong></p>
+					<p style="color:#646970;margin:0 0 8px;">Duplicates the selected form with a new ID including copies of all records (and PDFs) automatically.</p>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+						<input type="hidden" name="action" value="cffdr10_copy16">
+						<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
+						<input type="hidden" name="cffdr10_op" value="fullid">
+						<p style="margin:0 0 8px;"><label>Form to copy from: <select id="cffdr10-source-backup" name="cffdr10_source">
+							<?php foreach ( $cffdr10_forms as $cffdr10_form_id => $cffdr10_form_name ) : ?>
+								<option value="<?php echo (int) $cffdr10_form_id; ?>"<?php selected( 10 === (int) $cffdr10_form_id ); ?>><?php echo (int) $cffdr10_form_id; ?> - <?php echo esc_html( $cffdr10_form_name ); ?></option>
+							<?php endforeach; ?>
+						</select></label> <span id="cffdr10-source-backup-count" style="color:#646970;">(<?php echo (int) ( $cffdr10_counts[10] ?? 0 ); ?> entries)</span>
+						<button type="submit" class="button button-primary" style="margin-right:8px;">Generate Full ID Backup</button></p>
+					</form>
+				</div>
+				<div style="flex:0 1 260px;border:1px solid #ccd0d4;background:#f6f7f7;padding:10px;">
+					<p style="margin:0 0 8px;"><strong>Backups</strong></p>
+					<?php if ( ! empty( $cffdr10_backups ) ) : ?>
+						<?php foreach ( array_slice( $cffdr10_backups, 0, 8 ) as $cffdr10_backup_name ) : ?>
+							<p style="margin:0 0 6px;"><a href="<?php echo esc_url( cffdr10_backup_download_url( $cffdr10_backup_name ) ); ?>"><?php echo esc_html( $cffdr10_backup_name ); ?></a></p>
+						<?php endforeach; ?>
+					<?php else : ?>
+						<p style="color:#646970;margin:0;">No backups yet.</p>
+					<?php endif; ?>
+				</div>
+			</div>
 </div>
 	</div>
 	<?php
