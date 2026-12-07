@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.602
+ * Version:           2.4.603
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.602' );
+define( 'CFFCR_VERSION', '2.4.603' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6313,6 +6313,8 @@ add_action(
 					if (lab) { cleanLabels[lab.toLowerCase()] = true; }
 				});
 				if (!Object.keys(cleanLabels).length) { return; }
+				var drinksFormMatch = (document.body.textContent || '').match(/This message list is from:\s*([^\r\n]+)/i);
+				var isDrinksBookingForm = !!(drinksFormMatch && /drinks booking form/i.test(drinksFormMatch[1]));
 				var containers = [];
 				var td = wrap.closest('td');
 				if (!td) { return; }
@@ -6370,7 +6372,7 @@ add_action(
 					if (container.getAttribute && container.getAttribute('id') === 'cff-event-data-details') { eventEls.push(container); }
 					container.querySelectorAll('.cff-event-data-details, #cff-event-data-details').forEach(function (el) { eventEls.push(el); });
 					eventEls.forEach(function (el) {
-						if (!el.contains(wrap)) { el.style.display = 'none'; }
+						if (isDrinksBookingForm && !el.contains(wrap)) { el.style.display = 'none'; }
 					});
 					var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
 						acceptNode: function (n) {
@@ -6400,6 +6402,8 @@ add_action(
 				});
 			}
 			function removeAllDuplicateDetails() {
+				var drinksFormMatchAll = (document.body.textContent || '').match(/This message list is from:\s*([^\r\n]+)/i);
+				var isDrinksBookingFormAll = !!(drinksFormMatchAll && /drinks booking form/i.test(drinksFormMatchAll[1]));
 				document.querySelectorAll('[data-cffdr10-fill]').forEach(function (wrap) {
 					if (!wrap.closest) { return; }
 					var td = wrap.closest('td');
@@ -6433,7 +6437,7 @@ add_action(
 						prevGuard++;
 					}
 					var cellHasDup = !!(lab && probe.indexOf(lab + ':') !== -1);
-					if (hasEventContainer || probe.indexOf('Unused Field:') !== -1 || probe.indexOf('Sum:') !== -1 || followingHasDup || cellHasDup) {
+					if ((isDrinksBookingFormAll && hasEventContainer) || probe.indexOf('Unused Field:') !== -1 || probe.indexOf('Sum:') !== -1 || followingHasDup || cellHasDup) {
 						removeDuplicateForWrap(wrap);
 					}
 				});
@@ -6445,7 +6449,9 @@ add_action(
 			// CFF's details can arrive late via AJAX, after our first pass; keep
 			// removing duplicate native detail blocks, stripping Hidden/Auxiliary/
 			// Unused lines and bolding labels for a while.
-			if (calId === 10 || calId === 16) {
+			var drinksTitleMatchNow = (document.body.textContent || '').match(/This message list is from:\s*([^\r\n]+)/i);
+			var isDrinksBookingTitleNow = !!(drinksTitleMatchNow && /drinks booking form/i.test(drinksTitleMatchNow[1]));
+			if (calId === 10 || calId === 16 || isDrinksBookingTitleNow) {
 				var lateCleanAttempts = 0;
 				var lateCleanTimer = setInterval(function () {
 					lateCleanAttempts++;
