@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.593
+ * Version:           2.4.594
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.593' );
+define( 'CFFCR_VERSION', '2.4.594' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6063,7 +6063,7 @@ add_action(
 				var payParams = new URLSearchParams(window.location.search);
 				var payCalId = parseInt(payParams.get('cal') || '0', 10);
 				var fromMatch = (document.body.textContent || '').match(/This message list is from:\s*([^\r\n]+)/i);
-				var isArchivedForm = (payCalId === 16 || payCalId === 17 || (fromMatch && /^Archived:/i.test(fromMatch[1].trim())));
+				var isArchivedForm = (payCalId === 9 || payCalId === 10 || payCalId === 16 || payCalId === 17 || (fromMatch && /^Archived:/i.test(fromMatch[1].trim())));
 				if (isArchivedForm) {
 					var payTable = null;
 					document.querySelectorAll('table').forEach(function (tbl) {
