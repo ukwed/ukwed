@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.574 — 2026-12-07
+
+- Invoice No matching hardened further with time+data and time-only fallback passes (different form), so the first Form 16 record traces back to its Form 10 original even when content/IP details differ slightly. Plugin bumped to 2.4.574.
+
 ## v2.4.573 — 2026-12-07
 
 - Invoice No mapping hardened: exact-content matching is now backed up by submission time + IP (+notify-to) matching against other forms, so records whose paid status or edited fields differ from the original still show the correct Form 10 source ID. Plugin bumped to 2.4.573.

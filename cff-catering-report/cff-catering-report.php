@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.573
+ * Version:           2.4.574
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.573' );
+define( 'CFFCR_VERSION', '2.4.574' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5844,6 +5844,8 @@ add_action(
 					"SELECT c.id AS copy_id, MIN(o.id) AS source_id FROM `{$cffdr10_posts}` c JOIN `{$cffdr10_posts}` o ON o.time = c.time AND o.ipaddr = c.ipaddr AND o.notifyto = c.notifyto AND o.data = c.data AND o.paypal_post = c.paypal_post AND o.paid = c.paid WHERE c.formid = %d GROUP BY c.id",
 					"SELECT c.id AS copy_id, MIN(o.id) AS source_id FROM `{$cffdr10_posts}` c JOIN `{$cffdr10_posts}` o ON o.time = c.time AND o.ipaddr = c.ipaddr AND o.notifyto = c.notifyto WHERE c.formid = %d AND o.formid <> c.formid GROUP BY c.id",
 					"SELECT c.id AS copy_id, MIN(o.id) AS source_id FROM `{$cffdr10_posts}` c JOIN `{$cffdr10_posts}` o ON o.time = c.time AND o.ipaddr = c.ipaddr WHERE c.formid = %d AND o.formid <> c.formid GROUP BY c.id",
+					"SELECT c.id AS copy_id, MIN(o.id) AS source_id FROM `{$cffdr10_posts}` c JOIN `{$cffdr10_posts}` o ON o.time = c.time AND o.data = c.data WHERE c.formid = %d AND o.formid <> c.formid GROUP BY c.id",
+					"SELECT c.id AS copy_id, MIN(o.id) AS source_id FROM `{$cffdr10_posts}` c JOIN `{$cffdr10_posts}` o ON o.time = c.time WHERE c.formid = %d AND o.formid <> c.formid GROUP BY c.id",
 				);
 				foreach ( $cffdr10_passes as $cffdr10_pass_sql ) {
 					$cffdr10_map_rows = $wpdb->get_results( $wpdb->prepare( $cffdr10_pass_sql, $cffdr10_cal_id ), ARRAY_A );
