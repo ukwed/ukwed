@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.558
+ * Version:           2.4.559
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.558' );
+define( 'CFFCR_VERSION', '2.4.559' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5764,7 +5764,7 @@ function cffdr10_render_copy_box(): void {
 						<button type="submit" class="button button-primary" style="margin-right:8px;">Generate Full ID Backup</button></p>
 					</form>
 				</div>
-				<div style="flex:0 1 260px;border:1px solid #ccd0d4;background:#f6f7f7;padding:10px;">
+				<div style="flex:0 1 260px;border:1px solid #ccd0d4;background:#f6f7f7;padding:10px;margin:12px;">
 					<p style="margin:0 0 8px;"><strong>Backups</strong></p>
 					<?php if ( ! empty( $cffdr10_backups ) ) : ?>
 						<?php foreach ( array_slice( $cffdr10_backups, 0, 8 ) as $cffdr10_backup_name ) : ?>
