@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.561
+ * Version:           2.4.562
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.561' );
+define( 'CFFCR_VERSION', '2.4.562' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5827,12 +5827,16 @@ add_action(
 					if (tables[i].textContent.indexOf('Awards Drinks Booking Form') !== -1) { target = tables[i]; break; }
 				}
 				if (target) {
-					var holder = target.closest('.postbox') || target.parentElement;
-					if (holder && holder.id !== 'wpbody-content' && holder !== document.body) {
-						holder.insertAdjacentElement('afterend', box);
-					} else {
-						target.insertAdjacentElement('afterend', box);
+					var insertNode = target;
+					var insertParent = target.parentElement;
+					while (insertParent && insertParent.tagName !== 'FORM' && !(insertParent.classList && insertParent.classList.contains('postbox'))) {
+						insertNode = insertParent;
+						insertParent = insertParent.parentElement;
 					}
+					if (insertParent && insertParent.tagName === 'FORM') {
+						insertNode = insertParent;
+					}
+					insertNode.insertAdjacentElement('afterend', box);
 				} else {
 					var content = document.getElementById('wpbody-content') || document.body;
 					content.appendChild(box);

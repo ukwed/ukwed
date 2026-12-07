@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.562 — 2026-12-07
+
+- Archive box placement on the Calculated Fields forms-list screen: it is now inserted immediately after the Form List table (outside the list’s form, but inside its box when applicable), so the Calculated Fields New Form box sits below the Archive box. Plugin bumped to 2.4.562.
+
 ## v2.4.561 — 2026-12-07
 
 - Archive box cloned-form table rebuilt as an exact clone of the Form List table (same header, columns and widths, minus the non-cloned rows), so its layout matches the Form List / Items List above precisely. Plugin bumped to 2.4.561.
