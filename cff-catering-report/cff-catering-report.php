@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.578
+ * Version:           2.4.579
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.578' );
+define( 'CFFCR_VERSION', '2.4.579' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6180,6 +6180,76 @@ add_action(
 				detailRow.style.display = (detailRow.style.display === 'none') ? '' : 'none';
 			}, true);
 
+			// Own search box: filter entries by ID or Invoice No.
+			try {
+				if (new URLSearchParams(window.location.search).get('cal')) {
+					var idSearchBox = document.createElement('div');
+					idSearchBox.id = 'cffdr10-id-search-box';
+					idSearchBox.className = 'postbox';
+					idSearchBox.style.cssText = 'padding:10px 12px;margin:14px 0;';
+					idSearchBox.innerHTML = '<label><strong>Search by ID or Invoice No:</strong> <input type="text" id="cffdr10-id-search-input" size="18"> <button type="button" id="cffdr10-id-search-btn" class="button button-primary" style="margin-right:8px;">Search</button><button type="button" id="cffdr10-id-search-clear" class="button">Clear</button></label>';
+					var idSearchContent = document.getElementById('wpbody-content') || document.body;
+					idSearchContent.insertBefore(idSearchBox, idSearchContent.firstChild);
+
+					var refreshIdSearchMonths = function () {
+						var isMonthRow = function (row) {
+							return row && row.querySelectorAll('td').length === 1 && /^[A-Z][a-z]+ \d{4}$/i.test((row.textContent || '').trim());
+						};
+						document.querySelectorAll('table tr').forEach(function (m) {
+							if (!isMonthRow(m)) { return; }
+							var has = false;
+							var n = m.nextElementSibling;
+							while (n && !isMonthRow(n)) {
+								if (n.querySelectorAll('td').length >= 3 && n.style.display !== 'none') { has = true; break; }
+								n = n.nextElementSibling;
+							}
+							m.style.display = has ? '' : 'none';
+						});
+					};
+					var restoreIdSearchRows = function () {
+						entryRowsList().forEach(function (tr) {
+							tr.style.display = '';
+							var d = detailRowFor(tr);
+							if (d) { d.style.display = (showAllBox && !showAllBox.checked) ? 'none' : ''; }
+						});
+						refreshIdSearchMonths();
+					};
+					var applyIdOrInvoiceSearch = function () {
+						var inputEl = document.getElementById('cffdr10-id-search-input');
+						var term = inputEl ? (inputEl.value || '').trim() : '';
+						if (!/^\d+$/.test(term)) { restoreIdSearchRows(); return; }
+						var map = window.cffdr10InvoiceMap || {};
+						entryRowsList().forEach(function (tr) {
+							var cells = tr.querySelectorAll('td');
+							var entryId = (cells[1].textContent || '').trim();
+							var invoiceNo = map[entryId] ? String(map[entryId]) : entryId;
+							var show = (entryId === term || invoiceNo === term);
+							tr.style.display = show ? '' : 'none';
+							var d = detailRowFor(tr);
+							if (d) { d.style.display = (show && (!showAllBox || showAllBox.checked)) ? '' : 'none'; }
+						});
+						refreshIdSearchMonths();
+					};
+					var idSearchInput = document.getElementById('cffdr10-id-search-input');
+					var idSearchBtn = document.getElementById('cffdr10-id-search-btn');
+					var idSearchClear = document.getElementById('cffdr10-id-search-clear');
+					if (idSearchBtn) { idSearchBtn.addEventListener('click', applyIdOrInvoiceSearch); }
+					if (idSearchInput) {
+						idSearchInput.addEventListener('keydown', function (e) {
+							if (e.key === 'Enter') { e.preventDefault(); applyIdOrInvoiceSearch(); }
+						});
+						idSearchInput.addEventListener('input', function () {
+							if (!/^\d+$/.test((idSearchInput.value || '').trim())) { restoreIdSearchRows(); }
+						});
+					}
+					if (idSearchClear) {
+						idSearchClear.addEventListener('click', function () {
+							if (idSearchInput) { idSearchInput.value = ''; }
+							restoreIdSearchRows();
+						});
+					}
+				}
+			} catch (e) {}
 		});
 		</script>
 		<?php
