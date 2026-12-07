@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.587 — 2026-12-07
+
+- ID/Invoice No search box order reversed: label and text box first, with the Search and Clear buttons now to the right of the text box. Plugin bumped to 2.4.587.
+
 ## v2.4.586 — 2026-12-07
 
 - ID/Invoice No search box pinned to the bottom-right corner of the filter box (same row as Filter / Export to CSV / Reset), so it sits fully to the right under the Username field as in the mockup. Plugin bumped to 2.4.586.
