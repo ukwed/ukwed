@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.571 — 2026-12-07
+
+- Entries lists: the Invoice No column heading is now bold. Plugin bumped to 2.4.571.
+
 ## v2.4.570 — 2026-12-07
 
 - Corrected Invoice No placement: removed from the Archive cloned-forms table and added instead to Calculated Fields **entry lists**, immediately after the ID column (empty cells), on any form’s Message List screen. Plugin bumped to 2.4.570.
