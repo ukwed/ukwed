@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.536
+ * Version:           2.4.537
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.536' );
+define( 'CFFCR_VERSION', '2.4.537' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5318,7 +5318,7 @@ function cffdr10_render_copy_box(): void {
 	$copied  = (array) get_option( 'cffdr10_copied_to_16', array() );
 	?>
 	<div id="cffdr10-copy-box" class="postbox" style="display:none;margin-top:20px;">
-		<h2 class="hndle" style="padding:8px 12px;border-bottom:1px solid #ccd0d4;margin:0;font-size:14px;">Archive</h2>
+		<h3 class="hndle" style="padding:8px 12px;border-bottom:1px solid #ccd0d4;margin:0;font-size:14px;">Archive</h3>
 		<div class="inside" style="padding:12px;">
 			<p>Calculated Fields Form 10 (Awards Drinks Booking Form) entries: <strong><?php echo (int) $counts[10]; ?></strong> &middot; Form 16 (Cloned: Awards Drinks Booking Form) entries: <strong><?php echo (int) $counts[16]; ?></strong></p>
 			<p style="color:#646970;">Form 16 is a clone of Form 10 with identical fields, so its records copy field-for-field. A backup of the Form 10 records is saved on the server before copying. This runs once only.</p>

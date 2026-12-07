@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.537 — 2026-12-07
+
+- Copy-to-Form-16 box heading changed from h2 to **h3** (“Archive”). Plugin bumped to 2.4.537.
+
 ## v2.4.536 — 2026-12-07
 
 - Copy-to-Form-16 box on the Calculated Fields forms-list screen: header relabelled from “Copy records to Form 16” to **Archive** (h2). Copy function unchanged. Plugin bumped to 2.4.536.
