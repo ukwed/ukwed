@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.602 — 2026-12-08
+
+- `.cff-event-data-details` elements in the Forms 10/16 entry-detail areas are now hidden (`display:none`) wherever our clean populated set is shown — i.e. CFF’s native duplicate detail container is hidden outright, not just its lines removed. Other forms’ native details are untouched. Plugin bumped to 2.4.602.
+
 ## v2.4.601 — 2026-12-08
 
 - Backend rendering change (not CSS): on Forms 10/16, each `fieldname20` (Beverage Options) selection now displays on its own line in entry details — first selection on the labelled line, subsequent selections on following lines; natively rendered details with joined values are split likewise. Plugin bumped to 2.4.601.

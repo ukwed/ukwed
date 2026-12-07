@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.601
+ * Version:           2.4.602
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.601' );
+define( 'CFFCR_VERSION', '2.4.602' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6365,6 +6365,13 @@ add_action(
 					}
 				}
 				containers.forEach(function (container) {
+					var eventEls = [];
+					if (container.classList && container.classList.contains('cff-event-data-details')) { eventEls.push(container); }
+					if (container.getAttribute && container.getAttribute('id') === 'cff-event-data-details') { eventEls.push(container); }
+					container.querySelectorAll('.cff-event-data-details, #cff-event-data-details').forEach(function (el) { eventEls.push(el); });
+					eventEls.forEach(function (el) {
+						if (!el.contains(wrap)) { el.style.display = 'none'; }
+					});
 					var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
 						acceptNode: function (n) {
 							if (wrap.contains(n)) { return NodeFilter.FILTER_REJECT; }
@@ -6403,12 +6410,14 @@ add_action(
 						if (n !== wrap) { probe += '\n' + (n.textContent || ''); }
 					});
 					var row = td.closest ? td.closest('tr') : null;
+					var hasEventContainer = td.querySelectorAll('.cff-event-data-details, #cff-event-data-details').length > 0;
 					var sib = row ? row.nextElementSibling : null;
 					var guard = 0;
 					var followingHasDup = false;
 					while (sib && guard < 4 && sib.querySelectorAll && sib.querySelectorAll('td').length === 1) {
 						var sibText = sib.textContent || '';
 						probe += '\n' + sibText;
+						if (sib.querySelectorAll('.cff-event-data-details, #cff-event-data-details').length) { hasEventContainer = true; }
 						if (lab && sibText.indexOf(lab + ':') !== -1) { followingHasDup = true; }
 						sib = sib.nextElementSibling;
 						guard++;
@@ -6418,12 +6427,13 @@ add_action(
 					while (prev && prevGuard < 4 && prev.querySelectorAll && prev.querySelectorAll('td').length === 1) {
 						var prevText = prev.textContent || '';
 						probe += '\n' + prevText;
+						if (prev.querySelectorAll('.cff-event-data-details, #cff-event-data-details').length) { hasEventContainer = true; }
 						if (lab && prevText.indexOf(lab + ':') !== -1) { followingHasDup = true; }
 						prev = prev.previousElementSibling;
 						prevGuard++;
 					}
 					var cellHasDup = !!(lab && probe.indexOf(lab + ':') !== -1);
-					if (probe.indexOf('Unused Field:') !== -1 || probe.indexOf('Sum:') !== -1 || followingHasDup || cellHasDup) {
+					if (hasEventContainer || probe.indexOf('Unused Field:') !== -1 || probe.indexOf('Sum:') !== -1 || followingHasDup || cellHasDup) {
 						removeDuplicateForWrap(wrap);
 					}
 				});
