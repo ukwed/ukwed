@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.569
+ * Version:           2.4.570
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.569' );
+define( 'CFFCR_VERSION', '2.4.570' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5938,26 +5938,6 @@ add_action(
 					if (tbodyClone) {
 						keptRows.forEach(function (r) { tbodyClone.appendChild(r); });
 					}
-					var invoiceIdx = 1;
-					var headRow = miniTableAll.querySelector('thead tr');
-					if (headRow) {
-						var headCells = headRow.querySelectorAll('th,td');
-						for (var hi = 0; hi < headCells.length; hi++) {
-							if ((headCells[hi].textContent || '').trim().toLowerCase() === 'id') { invoiceIdx = hi; break; }
-						}
-						var invoiceTh = document.createElement('th');
-						invoiceTh.textContent = 'Invoice No';
-						headRow.insertBefore(invoiceTh, headCells[invoiceIdx + 1] || null);
-					}
-					var cloneColgroup = miniTableAll.querySelector('colgroup');
-					if (cloneColgroup) {
-						var cloneCols = cloneColgroup.querySelectorAll('col');
-						cloneColgroup.insertBefore(document.createElement('col'), cloneCols[invoiceIdx + 1] || null);
-					}
-					miniTableAll.querySelectorAll('tbody tr').forEach(function (r) {
-						var rowCells = r.querySelectorAll('td');
-						r.insertBefore(document.createElement('td'), rowCells[invoiceIdx + 1] || null);
-					});
 					clonedRows.forEach(function (item) {
 						if (item.row.parentNode) { item.row.parentNode.removeChild(item.row); }
 					});
@@ -6009,6 +5989,44 @@ add_action(
 				}
 				box.style.display = '';
 			}
+
+			// Entries lists: add an empty Invoice No column after ID.
+			try {
+				var invoiceParams = new URLSearchParams(window.location.search);
+				if (invoiceParams.get('cal')) {
+					var entriesTable = null;
+					document.querySelectorAll('table').forEach(function (tbl) {
+						if (entriesTable) { return; }
+						var htr = tbl.querySelector('thead tr');
+						var headText = htr ? (htr.textContent || '') : '';
+						if (headText.indexOf('Payment Info') !== -1 && headText.indexOf('IP Address') !== -1) { entriesTable = tbl; }
+					});
+					if (entriesTable) {
+						var eHeadRow = entriesTable.querySelector('thead tr');
+						if (eHeadRow && eHeadRow.textContent.indexOf('Invoice No') === -1) {
+							var eHeadCells = eHeadRow.querySelectorAll('th,td');
+							var eIdx = 1;
+							for (var ei = 0; ei < eHeadCells.length; ei++) {
+								if ((eHeadCells[ei].textContent || '').trim().toLowerCase() === 'id') { eIdx = ei; break; }
+							}
+							var eTh = document.createElement('th');
+							eTh.textContent = 'Invoice No';
+							eHeadRow.insertBefore(eTh, eHeadCells[eIdx + 1] || null);
+							var eColgroup = entriesTable.querySelector('colgroup');
+							if (eColgroup) {
+								var eCols = eColgroup.querySelectorAll('col');
+								eColgroup.insertBefore(document.createElement('col'), eCols[eIdx + 1] || null);
+							}
+							var eHeadCount = eHeadCells.length;
+							entriesTable.querySelectorAll('tbody tr').forEach(function (r) {
+								var rc = r.querySelectorAll('td');
+								if (rc.length !== eHeadCount) { return; }
+								r.insertBefore(document.createElement('td'), rc[eIdx + 1] || null);
+							});
+						}
+					}
+				}
+			} catch (e) {}
 
 			// Fallback: populate any blank entry detail rows from the entries API.
 			try {
