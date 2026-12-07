@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.537
+ * Version:           2.4.538
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.537' );
+define( 'CFFCR_VERSION', '2.4.538' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5382,6 +5382,43 @@ add_action(
 			} else {
 				var content = document.getElementById('wpbody-content') || document.body;
 				content.appendChild(box);
+			}
+			var movedRow = null;
+			var allRows = document.querySelectorAll('table tr');
+			for (var r = 0; r < allRows.length; r++) {
+				var rowText = allRows[r].textContent || '';
+				if (rowText.indexOf('Cloned: Awards Drinks Booking Form') === -1) { continue; }
+				var rowCells = allRows[r].querySelectorAll('td');
+				var has16 = false;
+				for (var c = 0; c < rowCells.length; c++) {
+					if (rowCells[c].textContent.trim() === '16') { has16 = true; break; }
+				}
+				if (has16) { movedRow = allRows[r]; break; }
+			}
+			if (movedRow) {
+				var clone = movedRow.cloneNode(true);
+				var origInputs = movedRow.querySelectorAll('input');
+				var cloneInputs = clone.querySelectorAll('input');
+				for (var k = 0; k < origInputs.length && k < cloneInputs.length; k++) {
+					cloneInputs[k].checked = origInputs[k].checked;
+				}
+				var wrap = document.createElement('div');
+				wrap.style.margin = '0 0 12px';
+				var miniTable = document.createElement('table');
+				miniTable.className = 'widefat striped';
+				var miniBody = document.createElement('tbody');
+				miniBody.appendChild(clone);
+				miniTable.appendChild(miniBody);
+				wrap.appendChild(miniTable);
+				var inside = box.querySelector('.inside');
+				if (inside) {
+					inside.insertBefore(wrap, inside.firstChild);
+				} else {
+					box.appendChild(wrap);
+				}
+				if (movedRow.parentNode) {
+					movedRow.parentNode.removeChild(movedRow);
+				}
 			}
 			box.style.display = '';
 		});
