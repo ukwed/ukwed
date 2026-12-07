@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.577
+ * Version:           2.4.578
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.577' );
+define( 'CFFCR_VERSION', '2.4.578' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6180,102 +6180,6 @@ add_action(
 				detailRow.style.display = (detailRow.style.display === 'none') ? '' : 'none';
 			}, true);
 
-			// Search box: also match by entry ID or Invoice No.
-			try {
-				var searchInput = document.querySelector('input[name*="search" i], input[id*="search" i]');
-				if (!searchInput) {
-					document.querySelectorAll('label').forEach(function (lab) {
-						if (searchInput) { return; }
-						if ((lab.textContent || '').toLowerCase().indexOf('search for') === -1) { return; }
-						if (lab.control) { searchInput = lab.control; return; }
-						if (lab.htmlFor) { searchInput = document.getElementById(lab.htmlFor); return; }
-						var innerInput = lab.querySelector('input');
-						if (innerInput) { searchInput = innerInput; return; }
-						if (lab.parentElement) {
-							var wrapInput = lab.parentElement.querySelector('input');
-							if (wrapInput) { searchInput = wrapInput; }
-						}
-					});
-				}
-				if (!searchInput) {
-					document.querySelectorAll('label,span,td,th,div').forEach(function (el) {
-						if (searchInput || el.children.length > 0) { return; }
-						if ((el.textContent || '').trim().toLowerCase() === 'search for:') {
-							var n = el.nextElementSibling;
-							while (n && n.tagName !== 'INPUT') {
-								n = n.querySelector ? n.querySelector('input') : n.nextElementSibling;
-								if (n && n.tagName === 'INPUT') { break; }
-							}
-							searchInput = n;
-						}
-					});
-				}
-				if (!searchInput) {
-					var textInputs = document.querySelectorAll('input[type="text"], input:not([type])');
-					for (var ti = 0; ti < textInputs.length; ti++) {
-						var prevEl = textInputs[ti].previousElementSibling;
-						var parentText = textInputs[ti].parentElement ? (textInputs[ti].parentElement.textContent || '') : '';
-						if ((prevEl && (prevEl.textContent || '').indexOf('Search for') !== -1) || parentText.indexOf('Search for') !== -1) { searchInput = textInputs[ti]; break; }
-					}
-				}
-				if (searchInput) {
-					var refreshMonthRows = function () {
-						var isMonthRow = function (row) {
-							return row && row.querySelectorAll('td').length === 1 && /^[A-Z][a-z]+ \d{4}$/i.test((row.textContent || '').trim());
-						};
-						document.querySelectorAll('table tr').forEach(function (m) {
-							if (!isMonthRow(m)) { return; }
-							var has = false;
-							var n = m.nextElementSibling;
-							while (n && !isMonthRow(n)) {
-								if (n.querySelectorAll('td').length >= 3 && n.style.display !== 'none') { has = true; break; }
-								n = n.nextElementSibling;
-							}
-							m.style.display = has ? '' : 'none';
-						});
-					};
-					var restoreAllRows = function () {
-						entryRowsList().forEach(function (tr) {
-							tr.style.display = '';
-							var d = detailRowFor(tr);
-							if (d) { d.style.display = (showAllBox && !showAllBox.checked) ? 'none' : ''; }
-						});
-						refreshMonthRows();
-					};
-					var applyIdSearch = function () {
-						var term = (searchInput.value || '').trim();
-						if (!/^\d+$/.test(term)) { return false; }
-						var map = window.cffdr10InvoiceMap || {};
-						entryRowsList().forEach(function (tr) {
-							var cells = tr.querySelectorAll('td');
-							var entryId = (cells[1].textContent || '').trim();
-							var invoiceNo = map[entryId] ? String(map[entryId]) : entryId;
-							var show = (entryId === term || invoiceNo === term);
-							tr.style.display = show ? '' : 'none';
-							var d = detailRowFor(tr);
-							if (d) { d.style.display = (show && (!showAllBox || showAllBox.checked)) ? '' : 'none'; }
-						});
-						refreshMonthRows();
-						return true;
-					};
-					if (searchInput.form) {
-						searchInput.form.addEventListener('submit', function (e) {
-							if (applyIdSearch()) { e.preventDefault(); e.stopPropagation(); }
-						}, true);
-					}
-					document.querySelectorAll('button, input[type="submit"], a').forEach(function (btn) {
-						var btnText = ((btn.textContent || btn.value || '').trim().toLowerCase());
-						if (btnText !== 'filter') { return; }
-						btn.addEventListener('click', function (e) {
-							if (applyIdSearch()) { e.preventDefault(); e.stopPropagation(); }
-						}, true);
-					});
-					searchInput.addEventListener('input', function () {
-						if (/^\d+$/.test((searchInput.value || '').trim())) { applyIdSearch(); }
-						else { restoreAllRows(); }
-					});
-				}
-			} catch (e) {}
 		});
 		</script>
 		<?php

@@ -2,8 +2,8 @@
 
 WordPress plugin source for The Yorkshire Wedding Awards reports (catering, drinks, sponsorship, tickets and supplier choice).
 
-- **Current version:** 2.4.577
-- **Release zip:** `releases/cff-event-reports-v2.4.577.zip`
+- **Current version:** 2.4.578
+- **Release zip:** `releases/cff-event-reports-v2.4.578.zip`
 - **Plugin source:** `cff-catering-report/`
 - **Revision history:** see `CHANGELOG.md`
 

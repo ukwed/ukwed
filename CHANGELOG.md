@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.578 — 2026-12-07
+
+- Rolled back the search-by-ID/Invoice No feature (v2.4.576–v2.4.577): all search interception code removed, entries Search behaves as standard Calculated Fields again. Everything else unchanged. Plugin bumped to 2.4.578.
+
 ## v2.4.577 — 2026-12-07
 
 - Entries Search by ID/Invoice No hardened: the Search box is now found via its label association (including wrapped inputs) with fallbacks, numeric terms filter live as you type and on the Filter button (capture phase, stops the server search for numbers), and clearing restores the list. Plugin bumped to 2.4.577.
