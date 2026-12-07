@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.532
+ * Version:           2.4.533
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.532' );
+define( 'CFFCR_VERSION', '2.4.533' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5916,134 +5916,117 @@ add_action(
 	}
 );
 
-add_action(
-	'rest_api_init',
-	static function () {
-		register_rest_route(
-			'cffcr/v1',
-			'/diag-cff-copy',
+/* -------------------------------------------------------------------------
+ * One-time copy of Calculated Fields Form 10 records into Form 16
+ * (an identical clone), with a backup taken before copying.
+ * ---------------------------------------------------------------------- */
+
+function cffdr10_posts_table(): ?string {
+	global $wpdb;
+	$table = $wpdb->prefix . 'cp_calculated_fields_form_posts';
+	$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
+	return $found === $table ? $table : null;
+}
+
+function cffdr10_form_counts(): array {
+	global $wpdb;
+	$counts = array( 10 => 0, 16 => 0 );
+	$table  = cffdr10_posts_table();
+	if ( null === $table ) {
+		return $counts;
+	}
+	$rows = $wpdb->get_results( "SELECT formid, COUNT(*) AS n FROM `{$table}` WHERE formid IN (10,16) GROUP BY formid", ARRAY_A );
+	if ( is_array( $rows ) ) {
+		foreach ( $rows as $row ) {
+			$counts[ (int) ( $row['formid'] ?? 0 ) ] = (int) ( $row['n'] ?? 0 );
+		}
+	}
+	return $counts;
+}
+
+function cffdr10_copy_records_to_16() {
+	global $wpdb;
+	$table = cffdr10_posts_table();
+	if ( null === $table ) {
+		return new WP_Error( 'cffdr10_no_table', 'Calculated Fields Form submissions table not found.' );
+	}
+	if ( get_option( 'cffdr10_copied_to_16' ) ) {
+		return new WP_Error( 'cffdr10_already_copied', 'Form 10 records have already been copied to Form 16.' );
+	}
+
+	$counts = cffdr10_form_counts();
+	if ( $counts[16] > 0 ) {
+		return new WP_Error( 'cffdr10_target_not_empty', 'Form 16 already has ' . $counts[16] . ' entries. Delete them in Form 16 first, then copy.' );
+	}
+	if ( $counts[10] < 1 ) {
+		return new WP_Error( 'cffdr10_no_source', 'Form 10 has no entries to copy.' );
+	}
+
+	$rows = $wpdb->get_results( "SELECT * FROM `{$table}` WHERE formid = 10 ORDER BY id ASC", ARRAY_A );
+	if ( ! is_array( $rows ) || empty( $rows ) ) {
+		return new WP_Error( 'cffdr10_no_source', 'Form 10 has no entries to copy.' );
+	}
+
+	$backup_name = 'form10-backup-before-copy-to-16-' . wp_date( 'Ymd-His' ) . '.json';
+	@file_put_contents( cffdr10_archive_dir() . '/' . $backup_name, wp_json_encode( $rows ) );
+
+	$copied = 0;
+	foreach ( $rows as $row ) {
+		$inserted = $wpdb->insert(
+			$table,
 			array(
-				'methods'             => 'GET',
-				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
-				'callback'            => static function () {
-					global $wpdb;
-					$tables = $wpdb->get_col( $wpdb->prepare( "SHOW TABLES LIKE %s", $wpdb->esc_like( $wpdb->prefix . 'cp_calculated' ) . '%' ) );
-					if ( ! is_array( $tables ) ) {
-						$tables = array();
-					}
-
-					$schemas = array();
-					foreach ( $tables as $table ) {
-						$cols = $wpdb->get_results( "DESCRIBE `{$table}`", ARRAY_A );
-						$schemas[ $table ] = is_array( $cols ) ? array_map(
-							static function ( $col ) {
-								return ( $col['Field'] ?? '' ) . ' ' . ( $col['Type'] ?? '' );
-							},
-							$cols
-						) : array();
-					}
-
-					$forms_table = null;
-					foreach ( $tables as $table ) {
-						if ( false !== stripos( $table, 'forms' ) && false === stripos( $table, 'revision' ) && false === stripos( $table, 'settings' ) && false === stripos( $table, 'discount' ) ) {
-							$forms_table = $table;
-							break;
-						}
-					}
-					if ( defined( 'CP_CALCULATEDFIELDSF_FORMS_TABLE' ) ) {
-						$candidate = $wpdb->prefix . CP_CALCULATEDFIELDSF_FORMS_TABLE;
-						if ( in_array( $candidate, $tables, true ) ) {
-							$forms_table = $candidate;
-						}
-					}
-
-					$forms = array();
-					if ( $forms_table ) {
-						$rows = $wpdb->get_results( "SELECT * FROM `{$forms_table}` WHERE id IN (10,16)", ARRAY_A );
-						if ( is_array( $rows ) ) {
-							foreach ( $rows as $row ) {
-								$structure = (string) ( $row['form_structure'] ?? '' );
-								$decoded   = json_decode( $structure, true );
-								if ( ! is_array( $decoded ) ) {
-									$maybe = @unserialize( $structure );
-									$decoded = is_array( $maybe ) ? $maybe : array();
-								}
-								$fields_list = array();
-								$raw_fields  = array();
-								if ( isset( $decoded[0] ) && is_array( $decoded[0] ) ) {
-									$raw_fields = $decoded[0];
-								} elseif ( isset( $decoded['fields'] ) && is_array( $decoded['fields'] ) ) {
-									$raw_fields = $decoded['fields'];
-								}
-								foreach ( $raw_fields as $field ) {
-									if ( ! is_array( $field ) ) {
-										continue;
-									}
-									$picked = array();
-									foreach ( $field as $k => $v ) {
-										if ( is_scalar( $v ) && preg_match( '/name|title|label/i', (string) $k ) ) {
-											$picked[ $k ] = (string) $v;
-										}
-									}
-									if ( ! empty( $picked ) ) {
-										$fields_list[] = $picked;
-									}
-								}
-								$forms[ (int) ( $row['id'] ?? 0 ) ] = array(
-									'form_name' => (string) ( $row['form_name'] ?? '' ),
-									'columns'   => array_keys( $row ),
-									'fields'    => $fields_list,
-								);
-							}
-						}
-					}
-
-					$counts = array();
-					foreach ( $tables as $table ) {
-						if ( false === stripos( $table, 'submission' ) && false === stripos( $table, 'message' ) && false === stripos( $table, 'posts' ) ) {
-							continue;
-						}
-						$cols = array_map(
-							static function ( $c ) {
-								return $c['Field'] ?? '';
-							},
-							$schemas[ $table ] ?? array()
-						);
-						$col_sql = array();
-						foreach ( explode( ' ', (string) ( $schemas[ $table ][0] ?? '' ) ) as $part ) {
-							if ( '' !== $part ) {
-								$col_sql[] = $part;
-								break;
-							}
-						}
-						$form_col = '';
-						foreach ( $cols as $col_name ) {
-							if ( preg_match( '/form.?id|fid/i', (string) $col_name ) ) {
-								$form_col = (string) $col_name;
-								break;
-							}
-						}
-						$entry = array( 'columns' => $cols );
-						if ( '' !== $form_col ) {
-							$entry['count10'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$table}` WHERE `{$form_col}` = %d", 10 ) );
-							$entry['count16'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$table}` WHERE `{$form_col}` = %d", 16 ) );
-						}
-						$counts[ $table ] = $entry;
-					}
-
-					return new WP_REST_Response(
-						array(
-							'tables'      => $tables,
-							'schemas'     => $schemas,
-							'forms_table' => $forms_table,
-							'forms'       => $forms,
-							'counts'      => $counts,
-						),
-						200
-					);
-				},
+				'formid'      => 16,
+				'time'        => $row['time'] ?? null,
+				'ipaddr'      => $row['ipaddr'] ?? '',
+				'notifyto'    => $row['notifyto'] ?? '',
+				'data'        => $row['data'] ?? '',
+				'paypal_post' => $row['paypal_post'] ?? '',
+				'paid'        => $row['paid'] ?? 0,
 			)
 		);
+		if ( $inserted ) {
+			$copied++;
+		}
+	}
+
+	if ( $copied < 1 ) {
+		return new WP_Error( 'cffdr10_copy_failed', 'No records were copied. Backup saved as ' . $backup_name );
+	}
+
+	update_option( 'cffdr10_copied_to_16', array( 'count' => $copied, 'time' => current_time( 'mysql' ) ), false );
+
+	return array(
+		'copied' => $copied,
+		'backup' => $backup_name,
+		'counts' => cffdr10_form_counts(),
+	);
+}
+
+add_action(
+	'admin_post_cffdr10_copy16',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'You do not have permission to do that.' );
+		}
+		check_admin_referer( 'cffdr10_copy16' );
+
+		$result = cffdr10_copy_records_to_16();
+		if ( is_wp_error( $result ) ) {
+			$notice = array(
+				'type'    => 'error',
+				'message' => 'Copy not done: ' . $result->get_error_message(),
+			);
+		} else {
+			$notice = array(
+				'type'    => 'success',
+				'message' => 'Copied ' . (int) $result['copied'] . ' records from Form 10 to Form 16. Backup saved in the archive folder as ' . $result['backup'] . '.',
+			);
+		}
+
+		set_transient( 'cffdr10_notice_' . get_current_user_id(), $notice, 120 );
+
+		wp_safe_redirect( admin_url( 'admin.php?page=cff-archive-id-10' ) );
+		exit;
 	}
 );
 
@@ -6071,6 +6054,27 @@ function cffdr_render_archive_id10_page(): void {
 				<p><?php echo esc_html( $notice['message'] ); ?></p>
 			</div>
 		<?php endif; ?>
+
+		<h2>Copy records to Form 16</h2>
+		<div class="cffcr-card" style="margin-top:14px;">
+			<?php
+			$cffdr10_counts  = cffdr10_form_counts();
+			$cffdr10_copied  = (array) get_option( 'cffdr10_copied_to_16', array() );
+			?>
+			<p>Calculated Fields Form 10 (Awards Drinks Booking Form) entries: <strong><?php echo (int) $cffdr10_counts[10]; ?></strong> &middot; Form 16 (Cloned: Awards Drinks Booking Form) entries: <strong><?php echo (int) $cffdr10_counts[16]; ?></strong></p>
+			<p class="cffcr-muted">Form 16 is a clone of Form 10 with identical fields, so its records copy field-for-field. A backup of the Form 10 records is saved in the archive folder before copying. This runs once only.</p>
+			<?php if ( ! empty( $cffdr10_copied ) ) : ?>
+				<p style="margin:0;"><strong>Already copied:</strong> <?php echo (int) ( $cffdr10_copied['count'] ?? 0 ); ?> records on <?php echo esc_html( (string) ( $cffdr10_copied['time'] ?? '' ) ); ?>.</p>
+			<?php elseif ( $cffdr10_counts[16] > 0 ) : ?>
+				<p style="margin:0;"><strong>Form 16 already has entries.</strong> Delete them in Form 16 first, then copy.</p>
+			<?php else : ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('Copy all Form 10 records into Form 16? A backup will be saved first. This cannot be repeated.');">
+					<input type="hidden" name="action" value="cffdr10_copy16">
+					<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
+					<p style="margin:0;"><button type="submit" class="button button-primary">Copy Form 10 records to Form 16</button></p>
+				</form>
+			<?php endif; ?>
+		</div>
 
 		<h2>Files</h2>
 		<table class="widefat striped cffcr-files">
