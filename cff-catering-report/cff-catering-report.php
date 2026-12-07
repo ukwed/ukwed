@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.527
+ * Version:           2.4.528
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.527' );
+define( 'CFFCR_VERSION', '2.4.528' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5220,6 +5220,18 @@ function cffdr10_files(): array {
 			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 			'ext'   => 'xlsx',
 		),
+		'display-csv'  => array(
+			'path'  => $dir . '/calculated-fields-id-10-displayed.csv',
+			'label' => 'Calculated Fields ID 10 as displayed (CSV)',
+			'mime'  => 'text/csv; charset=utf-8',
+			'ext'   => 'csv',
+		),
+		'display-xlsx' => array(
+			'path'  => $dir . '/calculated-fields-id-10-displayed.xlsx',
+			'label' => 'Calculated Fields ID 10 as displayed (Excel)',
+			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			'ext'   => 'xlsx',
+		),
 	);
 }
 
@@ -5367,7 +5379,7 @@ function cffdr10_raw_export( array $entries ): array {
 						break;
 					}
 				}
-				$detail_labels[ $name ] = '' !== trim( $label ) ? trim( $label ) : $name;
+				$detail_labels[ $name ] = '' !== trim( $label ) ? cffcr_clean( $label ) : $name;
 			}
 		}
 	}
@@ -5401,6 +5413,105 @@ function cffdr10_raw_export( array $entries ): array {
 		}
 		foreach ( $detail_names as $detail_name ) {
 			$row[] = cffdr10_flatten_value( $detail_values[ $detail_name ] ?? '' );
+		}
+		$rows[] = $row;
+	}
+
+	return array( $headers, $rows );
+}
+
+function cffdr10_display_value( $value ): string {
+	if ( is_array( $value ) || is_object( $value ) ) {
+		$parts = array();
+		foreach ( (array) $value as $item ) {
+			$text = cffdr10_display_value( $item );
+			if ( '' !== $text ) {
+				$parts[] = $text;
+			}
+		}
+		return implode( ', ', $parts );
+	}
+	$text = (string) $value;
+	if ( false !== stripos( $text, '<td' ) || false !== stripos( $text, '<tr' ) ) {
+		$text = preg_replace( '#</t[dh]>\s*<t[dh][^>]*>#i', ' | ', $text );
+		$text = preg_replace( '#</tr>#i', ', ', $text );
+		$text = preg_replace( '#<t[dh][^>]*>#i', '', $text );
+		$text = trim( cffcr_clean( $text ), " ,\t|" );
+		return $text;
+	}
+	return cffcr_clean( $text );
+}
+
+/**
+ * Display copy mirroring the Calculated Fields Form entries list:
+ * ID, Date, then one column per field (label, in form order) with
+ * values as they are shown on screen.
+ *
+ * @return array{0: array<int,string>, 1: array<int,array<int,string>>}
+ */
+function cffdr10_display_export( array $entries ): array {
+	$entries = array_values(
+		array_filter(
+			$entries,
+			static function ( $entry ) {
+				if ( 'trash' === strtolower( (string) ( $entry['status'] ?? '' ) ) ) {
+					return false;
+				}
+				return empty( $entry['deleted'] ) && empty( $entry['trash'] );
+			}
+		)
+	);
+	usort(
+		$entries,
+		static function ( $a, $b ) {
+			return ( (int) ( $a['id'] ?? 0 ) ) <=> ( (int) ( $b['id'] ?? 0 ) );
+		}
+	);
+
+	$detail_labels = array();
+	foreach ( $entries as $entry ) {
+		foreach ( (array) ( $entry['details'] ?? array() ) as $detail ) {
+			if ( ! is_array( $detail ) || ! isset( $detail['name'] ) ) {
+				continue;
+			}
+			$name = (string) $detail['name'];
+			if ( ! isset( $detail_labels[ $name ] ) ) {
+				$label = '';
+				foreach ( array( 'label', 'title', 'field_label' ) as $label_key ) {
+					if ( ! empty( $detail[ $label_key ] ) ) {
+						$label = (string) $detail[ $label_key ];
+						break;
+					}
+				}
+				$detail_labels[ $name ] = '' !== trim( $label ) ? cffcr_clean( $label ) : $name;
+			}
+		}
+	}
+	$detail_names = array_keys( $detail_labels );
+	usort( $detail_names, 'strnatcmp' );
+
+	$headers = array( 'ID', 'Date' );
+	foreach ( $detail_names as $detail_name ) {
+		$headers[] = $detail_labels[ $detail_name ];
+	}
+
+	$rows = array();
+	foreach ( $entries as $entry ) {
+		$detail_values = array();
+		foreach ( (array) ( $entry['details'] ?? array() ) as $detail ) {
+			if ( is_array( $detail ) && isset( $detail['name'] ) && ! array_key_exists( (string) $detail['name'], $detail_values ) ) {
+				$detail_values[ (string) $detail['name'] ] = $detail['value'] ?? '';
+			}
+		}
+
+		$date = $entry['date'] ?? '';
+		if ( is_numeric( $date ) && (int) $date > 0 ) {
+			$date = wp_date( 'Y-m-d H:i:s', (int) $date );
+		}
+
+		$row = array( cffdr10_flatten_value( $entry['id'] ?? '' ), cffdr10_flatten_value( $date ) );
+		foreach ( $detail_names as $detail_name ) {
+			$row[] = cffdr10_display_value( $detail_values[ $detail_name ] ?? '' );
 		}
 		$rows[] = $row;
 	}
@@ -5458,6 +5569,47 @@ function cffdr10_generate( string $archive_year = '2026' ) {
 		);
 	} catch ( Exception $e ) {
 		$warnings[] = 'Excel workbook not written: ' . $e->getMessage();
+	}
+
+	list( $display_headers, $display_rows ) = cffdr10_display_export( $entries );
+
+	try {
+		cffcr_write_file( $files['display-csv']['path'], cffcr_csv( $display_rows, $display_headers ) );
+	} catch ( Exception $e ) {
+		return new WP_Error( 'cffdr10_write_failed', $e->getMessage() );
+	}
+
+	try {
+		$display_columns = array();
+		foreach ( $display_headers as $header ) {
+			$display_columns[] = array(
+				'header' => $header,
+				'width'  => max( 14, min( 45, strlen( (string) $header ) + 2 ) ),
+			);
+		}
+		cffcr_write_xlsx(
+			$files['display-xlsx']['path'],
+			array(
+				array(
+					'name'    => 'ID 10 as displayed',
+					'columns' => $display_columns,
+					'rows'    => array_map(
+						static function ( $row ) {
+							return array_map(
+								static function ( $cell ) {
+									return cffcr_cell( $cell );
+								},
+								$row
+							);
+						},
+						$display_rows
+					),
+					'filter'  => true,
+				),
+			)
+		);
+	} catch ( Exception $e ) {
+		$warnings[] = 'Displayed Excel workbook not written: ' . $e->getMessage();
 	}
 
 	$year = cffdr_archive_year( $archive_year );
@@ -5552,7 +5704,7 @@ function cffdr_render_archive_id10_page(): void {
 	?>
 	<div class="wrap cffcr">
 		<h1>Archive ID 10</h1>
-		<p class="cffcr-muted">Frozen yearly archives of the raw Calculated Fields Form ID 10 entry export — every CFF field in CFF's own format, exactly as submitted, with no Drinks Report processing.</p>
+		<p class="cffcr-muted">Frozen yearly archives of the raw Calculated Fields Form ID 10 entry export — every CFF field in CFF's own format, exactly as submitted, with no Drinks Report processing. The “as displayed” copy mirrors the Calculated Fields Form entries list for ID 10 (field labels in form order, values as shown on screen).</p>
 
 		<?php if ( is_array( $notice ) ) : ?>
 			<div class="notice notice-<?php echo esc_attr( $notice['type'] ); ?> is-dismissible">

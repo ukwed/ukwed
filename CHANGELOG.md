@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.528 — 2026-12-07
+
+- Archive ID 10 gains a second copy mirroring Calculated Fields Form’s own entries-list display for form 10: **Calculated Fields ID 10 as displayed (CSV/Excel)** (`calculated-fields-id-10-displayed.csv/.xlsx`) — ID, Date, then field-label columns in form order with values as shown on screen (HTML tables flattened readably). Generated and archived yearly alongside the raw export; raw-export headers are now tag-stripped. Plugin bumped to 2.4.528.
+
 ## v2.4.527 — 2026-12-07
 
 - Corrected Archive ID 10 (from direct user clarification): the submenu page now stores the **raw Calculated Fields Form ID 10 entry export** — every CFF field in CFF’s own format, exactly as submitted, with no Drinks Report processing or excluded-ID filtering (trashed records still skipped). Working files `calculated-fields-id-10-entries.csv/.xlsx` are generated on demand and frozen into `archive-calculated-fields-id-10/` with the usual `YYYY-` prefix via Generate New Archive. Plugin bumped to 2.4.527.
