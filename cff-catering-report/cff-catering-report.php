@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.523
+ * Version:           2.4.524
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.523' );
+define( 'CFFCR_VERSION', '2.4.524' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5054,7 +5054,7 @@ add_filter(
 			}
 		}
 
-		// Move CFF and Forms menus to just before Catering Report.
+		// Move CFF menu to just above Contact, and Forms menu to just before Catering Report.
 		$cff_slug = null;
 		foreach ( $order as $s ) {
 			if ( is_string( $s ) && ( false !== stripos( $s, 'cff' ) || false !== stripos( $s, 'calculat' ) ) && false === stripos( $s, 'cff-catering' ) && false === stripos( $s, 'cff-drinks' ) && false === stripos( $s, 'cff-tickets' ) && false === stripos( $s, 'cff-sponsorship' ) && false === stripos( $s, 'cff-award' ) ) {
@@ -5062,8 +5062,25 @@ add_filter(
 				break;
 			}
 		}
+		$contact_slug = in_array( 'wpcf7', $order, true ) ? 'wpcf7' : null;
+		if ( ! $contact_slug && isset( $GLOBALS['menu'] ) && is_array( $GLOBALS['menu'] ) ) {
+			foreach ( $GLOBALS['menu'] as $menu_item ) {
+				$menu_slug  = is_array( $menu_item ) ? ( $menu_item[2] ?? '' ) : '';
+				$menu_title = is_array( $menu_item ) ? trim( html_entity_decode( wp_strip_all_tags( (string) ( $menu_item[0] ?? '' ) ), ENT_QUOTES, 'UTF-8' ) ) : '';
+				if ( is_string( $menu_slug ) && '' !== $menu_slug && 'Contact' === $menu_title ) {
+					$contact_slug = $menu_slug;
+					break;
+				}
+			}
+		}
 		$forms_slug = 'gf_edit_forms';
-		if ( $cff_slug && in_array( CFFCR_SLUG, $order, true ) ) {
+		if ( $cff_slug && $contact_slug && $contact_slug !== $cff_slug ) {
+			$order = array_values( array_diff( $order, array( $cff_slug ) ) );
+			$at    = array_search( $contact_slug, $order, true );
+			if ( false !== $at ) {
+				array_splice( $order, (int) $at, 0, array( $cff_slug ) );
+			}
+		} elseif ( $cff_slug && in_array( CFFCR_SLUG, $order, true ) ) {
 			$order = array_values( array_diff( $order, array( $cff_slug ) ) );
 			$at    = array_search( CFFCR_SLUG, $order, true );
 			if ( false !== $at ) {
