@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.528
+ * Version:           2.4.529
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.528' );
+define( 'CFFCR_VERSION', '2.4.529' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5220,17 +5220,11 @@ function cffdr10_files(): array {
 			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 			'ext'   => 'xlsx',
 		),
-		'display-csv'  => array(
-			'path'  => $dir . '/calculated-fields-id-10-displayed.csv',
-			'label' => 'Calculated Fields ID 10 as displayed (CSV)',
-			'mime'  => 'text/csv; charset=utf-8',
-			'ext'   => 'csv',
-		),
-		'display-xlsx' => array(
-			'path'  => $dir . '/calculated-fields-id-10-displayed.xlsx',
-			'label' => 'Calculated Fields ID 10 as displayed (Excel)',
-			'mime'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-			'ext'   => 'xlsx',
+		'display-html' => array(
+			'path'  => $dir . '/calculated-fields-id-10-displayed.html',
+			'label' => 'Calculated Fields ID 10 as displayed (HTML)',
+			'mime'  => 'text/html; charset=utf-8',
+			'ext'   => 'html',
 		),
 	);
 }
@@ -5296,15 +5290,16 @@ function cffdr10_resolve_file_key( string $key ): ?array {
 	return null;
 }
 
-function cffdr10_download_url( string $key ): string {
-	return add_query_arg(
-		array(
-			'action'   => 'cffdr10_download',
-			'file'     => $key,
-			'_wpnonce' => wp_create_nonce( 'cffdr10_download' ),
-		),
-		admin_url( 'admin-post.php' )
+function cffdr10_download_url( string $key, bool $inline = false ): string {
+	$args = array(
+		'action'   => 'cffdr10_download',
+		'file'     => $key,
+		'_wpnonce' => wp_create_nonce( 'cffdr10_download' ),
 	);
+	if ( $inline ) {
+		$args['inline'] = '1';
+	}
+	return add_query_arg( $args, admin_url( 'admin-post.php' ) );
 }
 
 function cffdr10_flatten_value( $value ): string {
@@ -5420,11 +5415,11 @@ function cffdr10_raw_export( array $entries ): array {
 	return array( $headers, $rows );
 }
 
-function cffdr10_display_value( $value ): string {
+function cffdr10_display_cell_html( $value ): string {
 	if ( is_array( $value ) || is_object( $value ) ) {
 		$parts = array();
 		foreach ( (array) $value as $item ) {
-			$text = cffdr10_display_value( $item );
+			$text = cffdr10_display_cell_html( $item );
 			if ( '' !== $text ) {
 				$parts[] = $text;
 			}
@@ -5432,24 +5427,21 @@ function cffdr10_display_value( $value ): string {
 		return implode( ', ', $parts );
 	}
 	$text = (string) $value;
-	if ( false !== stripos( $text, '<td' ) || false !== stripos( $text, '<tr' ) ) {
-		$text = preg_replace( '#</t[dh]>\s*<t[dh][^>]*>#i', ' | ', $text );
-		$text = preg_replace( '#</tr>#i', ', ', $text );
-		$text = preg_replace( '#<t[dh][^>]*>#i', '', $text );
-		$text = trim( cffcr_clean( $text ), " ,\t|" );
-		return $text;
+	if ( false !== stripos( $text, '<tr' ) || false !== stripos( $text, '<td' ) ) {
+		$html = wp_kses( $text, array( 'table' => array(), 'thead' => array(), 'tbody' => array(), 'tr' => array(), 'td' => array(), 'th' => array() ) );
+		if ( false === stripos( $html, '<table' ) ) {
+			$html = '<table>' . $html . '</table>';
+		}
+		return $html;
 	}
-	return cffcr_clean( $text );
+	return esc_html( cffcr_clean( $text ) );
 }
 
 /**
- * Display copy mirroring the Calculated Fields Form entries list:
- * ID, Date, then one column per field (label, in form order) with
- * values as they are shown on screen.
- *
- * @return array{0: array<int,string>, 1: array<int,array<int,string>>}
+ * Standalone HTML mirroring the Calculated Fields Form entries list
+ * for form 10: ID, Date, then one column per field (label, form order).
  */
-function cffdr10_display_export( array $entries ): array {
+function cffdr10_display_html( array $entries ): string {
 	$entries = array_values(
 		array_filter(
 			$entries,
@@ -5490,12 +5482,27 @@ function cffdr10_display_export( array $entries ): array {
 	$detail_names = array_keys( $detail_labels );
 	usort( $detail_names, 'strnatcmp' );
 
+	$form_name = ! empty( $entries[0]['form_name'] ) ? (string) $entries[0]['form_name'] : 'Calculated Fields Form 10';
+
+	$out   = array();
+	$out[] = '<!DOCTYPE html>';
+	$out[] = '<html lang="en"><head><meta charset="utf-8">';
+	$out[] = '<title>' . esc_html( $form_name ) . ' (ID 10) - Entries</title>';
+	$out[] = '<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;margin:20px;color:#2c3338;background:#fff}h1{font-size:23px;font-weight:400;margin:0 0 4px}.meta{color:#646970;margin:0 0 16px}table.widefat{width:100%;border:1px solid #ccd0d4;border-collapse:separate;border-spacing:0;background:#fff}table.widefat th{border-bottom:1px solid #ccd0d4;text-align:left;padding:8px 10px;font-weight:600;vertical-align:top}table.widefat td{border-bottom:1px solid #eee;padding:6px 10px;vertical-align:top}table.widefat tbody tr:nth-child(even){background:#f6f7f7}table.cffdr10-aux{border-collapse:collapse}table.cffdr10-aux td,table.cffdr10-aux th{border:1px solid #dcdcde;padding:4px 8px}</style>';
+	$out[] = '</head><body>';
+	$out[] = '<h1>' . esc_html( $form_name ) . '</h1>';
+	$out[] = '<p class="meta">' . count( $entries ) . ' entries &middot; Calculated Fields Form ID 10 &middot; Generated ' . esc_html( wp_date( 'j M Y, H:i' ) ) . '</p>';
+	$out[] = '<table class="widefat"><thead><tr>';
+
 	$headers = array( 'ID', 'Date' );
 	foreach ( $detail_names as $detail_name ) {
 		$headers[] = $detail_labels[ $detail_name ];
 	}
+	foreach ( $headers as $header ) {
+		$out[] = '<th>' . esc_html( $header ) . '</th>';
+	}
+	$out[] = '</tr></thead><tbody>';
 
-	$rows = array();
 	foreach ( $entries as $entry ) {
 		$detail_values = array();
 		foreach ( (array) ( $entry['details'] ?? array() ) as $detail ) {
@@ -5509,14 +5516,20 @@ function cffdr10_display_export( array $entries ): array {
 			$date = wp_date( 'Y-m-d H:i:s', (int) $date );
 		}
 
-		$row = array( cffdr10_flatten_value( $entry['id'] ?? '' ), cffdr10_flatten_value( $date ) );
+		$cells = array(
+			esc_html( cffdr10_flatten_value( $entry['id'] ?? '' ) ),
+			esc_html( cffdr10_flatten_value( $date ) ),
+		);
 		foreach ( $detail_names as $detail_name ) {
-			$row[] = cffdr10_display_value( $detail_values[ $detail_name ] ?? '' );
+			$cells[] = cffdr10_display_cell_html( $detail_values[ $detail_name ] ?? '' );
 		}
-		$rows[] = $row;
+		$out[] = '<tr><td>' . implode( '</td><td>', $cells ) . '</td></tr>';
 	}
 
-	return array( $headers, $rows );
+	$out[] = '</tbody></table>';
+	$out[] = '</body></html>';
+
+	return implode( "\n", $out );
 }
 
 function cffdr10_generate( string $archive_year = '2026' ) {
@@ -5571,45 +5584,10 @@ function cffdr10_generate( string $archive_year = '2026' ) {
 		$warnings[] = 'Excel workbook not written: ' . $e->getMessage();
 	}
 
-	list( $display_headers, $display_rows ) = cffdr10_display_export( $entries );
-
 	try {
-		cffcr_write_file( $files['display-csv']['path'], cffcr_csv( $display_rows, $display_headers ) );
+		cffcr_write_file( $files['display-html']['path'], cffdr10_display_html( $entries ) );
 	} catch ( Exception $e ) {
 		return new WP_Error( 'cffdr10_write_failed', $e->getMessage() );
-	}
-
-	try {
-		$display_columns = array();
-		foreach ( $display_headers as $header ) {
-			$display_columns[] = array(
-				'header' => $header,
-				'width'  => max( 14, min( 45, strlen( (string) $header ) + 2 ) ),
-			);
-		}
-		cffcr_write_xlsx(
-			$files['display-xlsx']['path'],
-			array(
-				array(
-					'name'    => 'ID 10 as displayed',
-					'columns' => $display_columns,
-					'rows'    => array_map(
-						static function ( $row ) {
-							return array_map(
-								static function ( $cell ) {
-									return cffcr_cell( $cell );
-								},
-								$row
-							);
-						},
-						$display_rows
-					),
-					'filter'  => true,
-				),
-			)
-		);
-	} catch ( Exception $e ) {
-		$warnings[] = 'Displayed Excel workbook not written: ' . $e->getMessage();
 	}
 
 	$year = cffdr_archive_year( $archive_year );
@@ -5640,7 +5618,7 @@ add_action(
 		if ( null === $file || ! is_readable( $file['path'] ) ) {
 			wp_die( 'File not generated yet.', 'Archive ID 10', array( 'response' => 404 ) );
 		}
-		cffcr_send_file( $file, false );
+		cffcr_send_file( $file, isset( $_GET['inline'] ) );
 	}
 );
 
@@ -5704,7 +5682,7 @@ function cffdr_render_archive_id10_page(): void {
 	?>
 	<div class="wrap cffcr">
 		<h1>Archive ID 10</h1>
-		<p class="cffcr-muted">Frozen yearly archives of the raw Calculated Fields Form ID 10 entry export — every CFF field in CFF's own format, exactly as submitted, with no Drinks Report processing. The “as displayed” copy mirrors the Calculated Fields Form entries list for ID 10 (field labels in form order, values as shown on screen).</p>
+		<p class="cffcr-muted">Frozen yearly archives of the raw Calculated Fields Form ID 10 entry export — every CFF field in CFF's own format, exactly as submitted, with no Drinks Report processing. The “as displayed” HTML copy mirrors the Calculated Fields Form entries list for ID 10 (field labels in form order, values as shown on screen).</p>
 
 		<?php if ( is_array( $notice ) ) : ?>
 			<div class="notice notice-<?php echo esc_attr( $notice['type'] ); ?> is-dismissible">
@@ -5728,6 +5706,9 @@ function cffdr_render_archive_id10_page(): void {
 					<td>
 						<?php if ( $exists ) : ?>
 							<a class="button button-small" href="<?php echo esc_url( cffdr10_download_url( $key ) ); ?>">Download</a>
+							<?php if ( 'html' === $file['ext'] ) : ?>
+								<a class="button button-small" href="<?php echo esc_url( cffdr10_download_url( $key, true ) ); ?>" target="_blank" rel="noopener">Open in new tab</a>
+							<?php endif; ?>
 						<?php endif; ?>
 					</td>
 				</tr>
@@ -5765,6 +5746,9 @@ function cffdr_render_archive_id10_page(): void {
 								<td>
 									<?php if ( $archive_exists ) : ?>
 										<a class="button button-small" href="<?php echo esc_url( cffdr10_download_url( $archive_key ) ); ?>">Download</a>
+										<?php if ( 'html' === $archive_file['ext'] ) : ?>
+											<a class="button button-small" href="<?php echo esc_url( cffdr10_download_url( $archive_key, true ) ); ?>" target="_blank" rel="noopener">Open in new tab</a>
+										<?php endif; ?>
 									<?php endif; ?>
 								</td>
 							</tr>

@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.529 — 2026-12-07
+
+- Archive ID 10 “as displayed” copy is now a standalone **HTML** page (`calculated-fields-id-10-displayed.html`, label “Calculated Fields ID 10 as displayed (HTML)”) styled like the Calculated Fields Form entries list — ID, Date, field-label columns in form order, striped table, order-summary tables rendered as tables — replacing the displayed CSV/Excel from v2.4.528. It is generated with the raw export and frozen into the yearly archive (with Open-in-new-tab on the Archive ID 10 page). Plugin bumped to 2.4.529.
+
 ## v2.4.528 — 2026-12-07
 
 - Archive ID 10 gains a second copy mirroring Calculated Fields Form’s own entries-list display for form 10: **Calculated Fields ID 10 as displayed (CSV/Excel)** (`calculated-fields-id-10-displayed.csv/.xlsx`) — ID, Date, then field-label columns in form order with values as shown on screen (HTML tables flattened readably). Generated and archived yearly alongside the raw export; raw-export headers are now tag-stripped. Plugin bumped to 2.4.528.
