@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.526 — 2026-12-07
+
+- Added an **Archive ID 10** submenu item under the Calculated Fields Form menu (parent slug detected by menu title at late admin_menu priority). The page shows the Archive box for Calculated Fields Form ID 10 (Drinks Orders): per-year frozen downloads, the archive folder path below the frozen-copies sentence, and the existing Generate New Archive action. Plugin bumped to 2.4.526.
+
 ## v2.4.525 — 2026-12-07
 
 - Fixed the Calculated Fields Form menu move (did not take effect in v2.4.524): the menu-order filter now identifies the two items precisely by their dashboard titles (“Calculated Fields Form…” and “Contact” allowing for its count badge), with slug fallbacks and explicit exclusion of this plugin’s own report slugs (including Winner Graphics), then places Calculated Fields Form immediately above Contact. Plugin bumped to 2.4.525.
