@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.547
+ * Version:           2.4.548
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.547' );
+define( 'CFFCR_VERSION', '2.4.548' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5405,7 +5405,23 @@ add_action(
 		$target_id = isset( $_POST['cffdr10_target'] ) ? (int) $_POST['cffdr10_target'] : 16;
 		$op        = isset( $_POST['cffdr10_op'] ) ? sanitize_text_field( wp_unslash( $_POST['cffdr10_op'] ) ) : '';
 
-		if ( 'backup' === $op ) {
+		if ( 'fullid' === $op ) {
+			$result = cffdr10_generate_full_id_backup( $source_id );
+			if ( is_wp_error( $result ) ) {
+				$notice = array(
+					'type'    => 'error',
+					'message' => 'Full ID backup not generated: ' . $result->get_error_message(),
+				);
+			} else {
+				$cffdr10_done = (array) get_option( 'cffdr10_backup_done', array() );
+				$cffdr10_done[ (int) $result['source'] ] = current_time( 'mysql' );
+				update_option( 'cffdr10_backup_done', $cffdr10_done, false );
+				$notice = array(
+					'type'    => 'success',
+					'message' => 'Generated new Form ' . (int) $result['new_id'] . ' (' . $result['name'] . '): copied ' . (int) $result['copied'] . ' records from Form ' . (int) $result['source'] . '. Backup saved on the server as ' . $result['backup'] . '.',
+				);
+			}
+		} elseif ( 'backup' === $op ) {
 			$result = cffdr10_generate_backup( $source_id );
 			if ( is_wp_error( $result ) ) {
 				$notice = array(
@@ -5424,7 +5440,7 @@ add_action(
 		} else {
 			$cffdr10_backup_done = (array) get_option( 'cffdr10_backup_done', array() );
 			if ( empty( $cffdr10_backup_done[ $source_id ] ) ) {
-				$result = new WP_Error( 'cffdr10_backup_required', 'Generate Backup for Form ' . $source_id . ' first (Step 1), then copy records (Step 2).' );
+				$result = new WP_Error( 'cffdr10_backup_required', 'Use Generate Full ID Backup for Form ' . $source_id . ' instead.' );
 			} else {
 				$result = cffdr10_copy_records( $source_id, $target_id );
 			}
@@ -5646,6 +5662,73 @@ add_action(
 	}
 );
 
+function cffdr10_duplicate_form( int $source_id ) {
+	global $wpdb;
+	$settings = $wpdb->prefix . 'cp_calculated_fields_form_settings';
+	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $settings ) ) !== $settings ) {
+		return new WP_Error( 'cffdr10_no_table', 'Calculated Fields Form settings table not found.' );
+	}
+	$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$settings}` WHERE id = %d", $source_id ), ARRAY_A );
+	if ( ! is_array( $row ) ) {
+		return new WP_Error( 'cffdr10_no_form', 'Source form not found.' );
+	}
+	$source_name = (string) ( $row['form_name'] ?? '' );
+	unset( $row['id'] );
+	if ( 0 !== stripos( $source_name, 'Cloned:' ) ) {
+		$row['form_name'] = 'Cloned: ' . $source_name;
+	}
+	if ( ! $wpdb->insert( $settings, $row ) ) {
+		return new WP_Error( 'cffdr10_duplicate_failed', 'New form could not be created.' );
+	}
+	$new_id = (int) $wpdb->insert_id;
+	if ( $new_id < 1 ) {
+		return new WP_Error( 'cffdr10_duplicate_failed', 'New form could not be created.' );
+	}
+
+	foreach ( array( 'cp_calculated_fields_form_pdf', 'cp_calculated_fields_form_stripe', 'cp_calculated_fields_form_stripe_checkout', 'cp_calculated_fields_form_webhook', 'cp_calculated_fields_form_discount_codes' ) as $suffix ) {
+		$addon_table = $wpdb->prefix . $suffix;
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $addon_table ) ) !== $addon_table ) {
+			continue;
+		}
+		$addon_rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM `{$addon_table}` WHERE formid = %d", $source_id ), ARRAY_A );
+		if ( is_array( $addon_rows ) ) {
+			foreach ( $addon_rows as $addon_row ) {
+				unset( $addon_row['id'] );
+				$addon_row['formid'] = $new_id;
+				$wpdb->insert( $addon_table, $addon_row );
+			}
+		}
+	}
+
+	return $new_id;
+}
+
+function cffdr10_generate_full_id_backup( int $source_id ) {
+	$backup = cffdr10_generate_backup( $source_id );
+	if ( is_wp_error( $backup ) ) {
+		return $backup;
+	}
+
+	$new_id = cffdr10_duplicate_form( $source_id );
+	if ( is_wp_error( $new_id ) ) {
+		return $new_id;
+	}
+
+	$result = cffdr10_copy_records( $source_id, (int) $new_id );
+	if ( is_wp_error( $result ) ) {
+		return $result;
+	}
+
+	$forms = cffdr10_forms_list();
+	return array(
+		'new_id' => (int) $new_id,
+		'name'   => (string) ( $forms[ (int) $new_id ] ?? '' ),
+		'copied' => (int) $result['copied'],
+		'backup' => (string) $result['backup'],
+		'source' => $source_id,
+	);
+}
+
 function cffdr10_render_copy_box(): void {
 	$counts  = cffdr10_form_counts();
 	$copied  = (array) get_option( 'cffdr10_copied_to_16', array() );
@@ -5660,39 +5743,24 @@ function cffdr10_render_copy_box(): void {
 			?>
 			<script type="application/json" id="cffdr10-counts-data"><?php echo wp_json_encode( $cffdr10_counts ); ?></script>
 
-			<p style="margin:0 0 8px;"><strong>Step 1 &mdash; Generate Backup</strong></p>
+			<p style="margin:0 0 8px;"><strong>Generate Full ID Backup</strong></p>
+			<p style="color:#646970;margin:0 0 8px;">Duplicates the selected form with a new ID and copies all its records (and PDFs) across automatically.</p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="cffdr10_copy16">
 				<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
-				<input type="hidden" name="cffdr10_op" value="backup">
+				<input type="hidden" name="cffdr10_op" value="fullid">
 				<p style="margin:0 0 8px;"><label>Form to copy from: <select id="cffdr10-source-backup" name="cffdr10_source">
 					<?php foreach ( $cffdr10_forms as $cffdr10_form_id => $cffdr10_form_name ) : ?>
 						<option value="<?php echo (int) $cffdr10_form_id; ?>"<?php selected( 10 === (int) $cffdr10_form_id ); ?>><?php echo (int) $cffdr10_form_id; ?> - <?php echo esc_html( $cffdr10_form_name ); ?></option>
 					<?php endforeach; ?>
 				</select></label> <span id="cffdr10-source-backup-count" style="color:#646970;">(<?php echo (int) ( $cffdr10_counts[10] ?? 0 ); ?> entries)</span>
-				<button type="submit" class="button button-primary" style="margin-right:8px;">Generate Backup</button></p>
+				<button type="submit" class="button button-primary" style="margin-right:8px;">Generate Full ID Backup</button></p>
 			</form>
 			<?php if ( ! empty( $cffdr10_backups ) ) : ?>
 				<p style="color:#646970;margin:8px 0 0;">Backups: <?php foreach ( array_slice( $cffdr10_backups, 0, 5 ) as $cffdr10_backup_name ) : ?><a href="<?php echo esc_url( cffdr10_backup_download_url( $cffdr10_backup_name ) ); ?>"><?php echo esc_html( $cffdr10_backup_name ); ?></a> &middot; <?php endforeach; ?></p>
 			<?php endif; ?>
 
-			<hr style="margin:12px 0;">
 
-			<p style="margin:0 0 8px;"><strong>Step 2 &mdash; Copy records</strong></p>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('Copy all records from the selected source form into the selected target form? A backup will be saved first. This cannot be repeated for the same pair.');">
-				<input type="hidden" name="action" value="cffdr10_copy16">
-				<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
-				<input type="hidden" name="cffdr10_op" value="copy">
-				<input type="hidden" id="cffdr10-source-copy-hidden" name="cffdr10_source" value="10">
-				<p style="margin:0 0 8px;">Copy from: <strong id="cffdr10-copy-from-label">10 - Awards Drinks Booking Form</strong> <span id="cffdr10-copy-from-count" style="color:#646970;">(<?php echo (int) ( $cffdr10_counts[10] ?? 0 ); ?> entries)</span></p>
-				<p style="margin:0 0 8px;"><label>To form: <select id="cffdr10-target" name="cffdr10_target">
-					<?php foreach ( $cffdr10_forms as $cffdr10_form_id => $cffdr10_form_name ) : ?>
-						<option value="<?php echo (int) $cffdr10_form_id; ?>"<?php selected( 16 === (int) $cffdr10_form_id ); ?>><?php echo (int) $cffdr10_form_id; ?> - <?php echo esc_html( $cffdr10_form_name ); ?></option>
-					<?php endforeach; ?>
-				</select></label> <span id="cffdr10-target-count" style="color:#646970;">(<?php echo (int) ( $cffdr10_counts[16] ?? 0 ); ?> entries)</span>
-				<button type="submit" class="button button-primary" style="margin-right:8px;">Copy records</button></p>
-				<p style="color:#646970;margin:8px 0 0;">Target must be a duplicate with identical fields and no entries yet.</p>
-			</form>
 </div>
 	</div>
 	<?php

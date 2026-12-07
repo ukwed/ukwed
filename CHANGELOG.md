@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.548 — 2026-12-07
+
+- Archive box simplified to a single action: select a form, then **Generate Full ID Backup** automatically backs up its records, duplicates the form with a new ID (copying its PDF/payment settings), and copies all records and PDFs across to the new form. The Step 2 section is removed. Plugin bumped to 2.4.548.
+
 ## v2.4.547 — 2026-12-07
 
 - Archive copy box: added spacing after the Generate Backup and Copy records buttons (right margin on buttons, bottom margin on their rows) for a cleaner layout. Plugin bumped to 2.4.547.
