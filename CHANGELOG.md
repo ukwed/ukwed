@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.534 — 2026-12-07
+
+- Moved the “Copy records to Form 16” box from the Archive ID 10 page to the Calculated Fields Form forms-list screen, directly below the Form List box (injected after the list table/box on that page only, with the copy result notice shown there; the handler now returns to that screen). Plugin bumped to 2.4.534.
+
 ## v2.4.533 — 2026-12-07
 
 - Removed the temporary diagnostic endpoint. Archive ID 10 page gains a **Copy records to Form 16** box (live Form 10/Form 16 entry counts): one-time guarded copy of all Form 10 submissions into the identical clone Form 16 in the CFF submissions table, with a JSON backup saved to the archive folder first; blocked if Form 16 already has entries or the copy has already run. Plugin bumped to 2.4.533.

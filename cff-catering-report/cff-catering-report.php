@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.533
+ * Version:           2.4.534
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.533' );
+define( 'CFFCR_VERSION', '2.4.534' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6025,8 +6025,85 @@ add_action(
 
 		set_transient( 'cffdr10_notice_' . get_current_user_id(), $notice, 120 );
 
-		wp_safe_redirect( admin_url( 'admin.php?page=cff-archive-id-10' ) );
+		wp_safe_redirect( admin_url( 'admin.php?page=cp_calculated_fields_form' ) );
 		exit;
+	}
+);
+
+function cffdr10_render_copy_box(): void {
+	$counts  = cffdr10_form_counts();
+	$copied  = (array) get_option( 'cffdr10_copied_to_16', array() );
+	?>
+	<div id="cffdr10-copy-box" class="postbox" style="display:none;margin-top:20px;">
+		<h2 class="hndle" style="padding:8px 12px;border-bottom:1px solid #ccd0d4;margin:0;font-size:14px;">Copy records to Form 16</h2>
+		<div class="inside" style="padding:12px;">
+			<p>Calculated Fields Form 10 (Awards Drinks Booking Form) entries: <strong><?php echo (int) $counts[10]; ?></strong> &middot; Form 16 (Cloned: Awards Drinks Booking Form) entries: <strong><?php echo (int) $counts[16]; ?></strong></p>
+			<p style="color:#646970;">Form 16 is a clone of Form 10 with identical fields, so its records copy field-for-field. A backup of the Form 10 records is saved in the archive folder before copying. This runs once only.</p>
+			<?php if ( ! empty( $copied ) ) : ?>
+				<p style="margin:0;"><strong>Already copied:</strong> <?php echo (int) ( $copied['count'] ?? 0 ); ?> records on <?php echo esc_html( (string) ( $copied['time'] ?? '' ) ); ?>.</p>
+			<?php elseif ( $counts[16] > 0 ) : ?>
+				<p style="margin:0;"><strong>Form 16 already has entries.</strong> Delete them in Form 16 first, then copy.</p>
+			<?php else : ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('Copy all Form 10 records into Form 16? A backup will be saved first. This cannot be repeated.');">
+					<input type="hidden" name="action" value="cffdr10_copy16">
+					<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
+					<p style="margin:0;"><button type="submit" class="button button-primary">Copy Form 10 records to Form 16</button></p>
+				</form>
+			<?php endif; ?>
+		</div>
+	</div>
+	<?php
+}
+
+add_action(
+	'admin_notices',
+	static function () {
+		if ( ! isset( $_GET['page'] ) || 'cp_calculated_fields_form' !== sanitize_text_field( wp_unslash( $_GET['page'] ) ) ) {
+			return;
+		}
+		$notice = get_transient( 'cffdr10_notice_' . get_current_user_id() );
+		if ( is_array( $notice ) ) {
+			delete_transient( 'cffdr10_notice_' . get_current_user_id() );
+			echo '<div class="notice notice-' . esc_attr( $notice['type'] ) . ' is-dismissible"><p>' . esc_html( $notice['message'] ) . '</p></div>';
+		}
+	}
+);
+
+add_action(
+	'admin_footer',
+	static function () {
+		if ( ! isset( $_GET['page'] ) || 'cp_calculated_fields_form' !== sanitize_text_field( wp_unslash( $_GET['page'] ) ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		cffdr10_render_copy_box();
+		?>
+		<script>
+		document.addEventListener('DOMContentLoaded', function () {
+			var box = document.getElementById('cffdr10-copy-box');
+			if (!box) { return; }
+			var target = null;
+			var tables = document.querySelectorAll('table');
+			for (var i = 0; i < tables.length; i++) {
+				if (tables[i].textContent.indexOf('Awards Drinks Booking Form') !== -1) { target = tables[i]; break; }
+			}
+			if (target) {
+				var holder = target.closest('.postbox') || target.parentElement;
+				if (holder && holder.id !== 'wpbody-content' && holder !== document.body) {
+					holder.insertAdjacentElement('afterend', box);
+				} else {
+					target.insertAdjacentElement('afterend', box);
+				}
+			} else {
+				var content = document.getElementById('wpbody-content') || document.body;
+				content.appendChild(box);
+			}
+			box.style.display = '';
+		});
+		</script>
+		<?php
 	}
 );
 
@@ -6054,27 +6131,6 @@ function cffdr_render_archive_id10_page(): void {
 				<p><?php echo esc_html( $notice['message'] ); ?></p>
 			</div>
 		<?php endif; ?>
-
-		<h2>Copy records to Form 16</h2>
-		<div class="cffcr-card" style="margin-top:14px;">
-			<?php
-			$cffdr10_counts  = cffdr10_form_counts();
-			$cffdr10_copied  = (array) get_option( 'cffdr10_copied_to_16', array() );
-			?>
-			<p>Calculated Fields Form 10 (Awards Drinks Booking Form) entries: <strong><?php echo (int) $cffdr10_counts[10]; ?></strong> &middot; Form 16 (Cloned: Awards Drinks Booking Form) entries: <strong><?php echo (int) $cffdr10_counts[16]; ?></strong></p>
-			<p class="cffcr-muted">Form 16 is a clone of Form 10 with identical fields, so its records copy field-for-field. A backup of the Form 10 records is saved in the archive folder before copying. This runs once only.</p>
-			<?php if ( ! empty( $cffdr10_copied ) ) : ?>
-				<p style="margin:0;"><strong>Already copied:</strong> <?php echo (int) ( $cffdr10_copied['count'] ?? 0 ); ?> records on <?php echo esc_html( (string) ( $cffdr10_copied['time'] ?? '' ) ); ?>.</p>
-			<?php elseif ( $cffdr10_counts[16] > 0 ) : ?>
-				<p style="margin:0;"><strong>Form 16 already has entries.</strong> Delete them in Form 16 first, then copy.</p>
-			<?php else : ?>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('Copy all Form 10 records into Form 16? A backup will be saved first. This cannot be repeated.');">
-					<input type="hidden" name="action" value="cffdr10_copy16">
-					<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
-					<p style="margin:0;"><button type="submit" class="button button-primary">Copy Form 10 records to Form 16</button></p>
-				</form>
-			<?php endif; ?>
-		</div>
 
 		<h2>Files</h2>
 		<table class="widefat striped cffcr-files">
