@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.586 — 2026-12-07
+
+- ID/Invoice No search box pinned to the bottom-right corner of the filter box (same row as Filter / Export to CSV / Reset), so it sits fully to the right under the Username field as in the mockup. Plugin bumped to 2.4.586.
+
 ## v2.4.585 — 2026-12-07
 
 - ID/Invoice No search layout matched to the requested mockup: on the Filter / Export to CSV / Reset row, right-aligned as **[Search] [Clear] Search by ID or Invoice No: [input]**. Plugin bumped to 2.4.585.
