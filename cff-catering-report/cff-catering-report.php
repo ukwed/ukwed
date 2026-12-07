@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.530
+ * Version:           2.4.531
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.530' );
+define( 'CFFCR_VERSION', '2.4.531' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5420,6 +5420,11 @@ function cffdr10_raw_export( array $entries ): array {
  * for form 10: filter box, month separators, entry rows with payment
  * info/status/options, and the expanded entry details below each row.
  */
+/**
+ * Standalone working copy of the Calculated Fields Form Message List
+ * for form 10: filterable, with expandable entry details and working
+ * row actions (within this archived copy).
+ */
 function cffdr10_display_html( array $entries ): string {
 	$entries = array_values(
 		array_filter(
@@ -5451,16 +5456,16 @@ function cffdr10_display_html( array $entries ): string {
 	$out[] = '<!DOCTYPE html>';
 	$out[] = '<html lang="en"><head><meta charset="utf-8">';
 	$out[] = '<title>Calculated Fields Form - Message List</title>';
-	$out[] = '<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;margin:20px;color:#2c3338;background:#f0f0f1}h1{font-size:23px;font-weight:400;margin:0 0 14px}.ai-filter{text-align:right;margin:0 0 6px}.ai-filter button{background:#fff;border:1px solid #2271b1;color:#2271b1;border-radius:3px;padding:4px 10px;font-size:13px}.filter-box{background:#fff;border:1px solid #ccd0d4;padding:12px 16px;margin:0 0 14px}.filter-box .from{font-weight:600;margin:0 0 10px}.filter-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:#646970}.filter-row input,.filter-row select{border:1px solid #8c8f94;border-radius:3px;padding:4px 8px;font-size:13px;background:#fff;color:#2c3338}.btn-primary{background:#2f4bff;border:1px solid #2f4bff;color:#fff;border-radius:3px;padding:5px 14px;font-size:13px}.btn-outline{background:#fff;border:1px solid #2271b1;color:#2271b1;border-radius:3px;padding:5px 12px;font-size:13px}.show-all{font-size:13px;color:#646970;margin:0 0 8px}.page-badge{background:#2271b1;color:#fff;border-radius:3px;padding:1px 7px;font-size:13px;float:right}table.msglist{width:100%;border:1px solid #ccd0d4;border-collapse:separate;border-spacing:0;background:#fff;font-size:13px}table.msglist th{border-bottom:1px solid #ccd0d4;text-align:left;padding:8px 10px;font-weight:600;vertical-align:top}table.msglist td{border-bottom:1px solid #eee;padding:8px 10px;vertical-align:top}table.msglist tr.entry{background:#f6f7f7}table.msglist tr.month td{background:#fdf3bf;text-align:center;font-weight:600;font-size:12px;letter-spacing:.02em;padding:5px 10px}table.msglist tr.detail td{background:#fff;font-size:12.5px;line-height:1.55}.ip{color:#2271b1}.notpaid{color:#d63638;font-weight:700}.paid{color:#00a32a;font-weight:700}td.status{background:#ffffe0;text-align:center;font-weight:600}td.options button{display:block;width:100%;margin:0 0 6px;background:#fff;border:1px solid #2271b1;color:#2271b1;border-radius:3px;padding:4px 8px;font-size:12px;cursor:default}.detail-line{margin:0}.detail-blank{height:10px}</style>';
+	$out[] = '<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;margin:20px;color:#2c3338;background:#f0f0f1}h1{font-size:23px;font-weight:400;margin:0 0 14px}.ai-filter{text-align:right;margin:0 0 6px}.ai-filter button{background:#fff;border:1px solid #2271b1;color:#2271b1;border-radius:3px;padding:4px 10px;font-size:13px;cursor:pointer}.filter-box{background:#fff;border:1px solid #ccd0d4;padding:12px 16px;margin:0 0 14px}.filter-box .from{font-weight:600;margin:0 0 10px}.filter-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:#646970}.filter-row input,.filter-row select{border:1px solid #8c8f94;border-radius:3px;padding:4px 8px;font-size:13px;background:#fff;color:#2c3338}.btn-primary{background:#2f4bff;border:1px solid #2f4bff;color:#fff;border-radius:3px;padding:5px 14px;font-size:13px;cursor:pointer}.btn-outline{background:#fff;border:1px solid #2271b1;color:#2271b1;border-radius:3px;padding:5px 12px;font-size:13px;cursor:pointer}.show-all{font-size:13px;color:#646970;margin:0 0 8px}.page-badge{background:#2271b1;color:#fff;border-radius:3px;padding:1px 7px;font-size:13px;float:right}table.msglist{width:100%;border:1px solid #ccd0d4;border-collapse:separate;border-spacing:0;background:#fff;font-size:13px}table.msglist th{border-bottom:1px solid #ccd0d4;text-align:left;padding:8px 10px;font-weight:600;vertical-align:top}table.msglist td{border-bottom:1px solid #eee;padding:8px 10px;vertical-align:top}table.msglist tr.entry{background:#f6f7f7}table.msglist tr.month td{background:#fdf3bf;text-align:center;font-weight:600;font-size:12px;letter-spacing:.02em;padding:5px 10px}table.msglist tr.detail td{background:#fff;font-size:12.5px;line-height:1.55}.ip{color:#2271b1}.notpaid{color:#d63638;font-weight:700}.paid{color:#00a32a;font-weight:700}td.status{background:#ffffe0;text-align:center;font-weight:600}td.options button{display:block;width:100%;margin:0 0 6px;background:#fff;border:1px solid #2271b1;color:#2271b1;border-radius:3px;padding:4px 8px;font-size:12px;cursor:pointer}td.idcell{cursor:pointer}.detail-line{margin:0}.detail-blank{height:10px}.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;z-index:50}.modal.open{display:flex}.modal-box{background:#fff;width:min(760px,92vw);margin-top:60px;border:1px solid #ccd0d4;border-radius:4px;padding:16px}.modal-box h2{margin:0 0 10px;font-size:18px}.modal-box textarea{width:100%;height:320px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}.modal-actions{margin-top:10px;text-align:right}</style>';
 	$out[] = '</head><body>';
 	$out[] = '<h1>Calculated Fields Form - Message List</h1>';
-	$out[] = '<div class="ai-filter"><button type="button">Use AI Filter</button></div>';
+	$out[] = '<div class="ai-filter"><button type="button" id="aiFilterBtn">Use AI Filter</button></div>';
 	$out[] = '<div class="filter-box">';
 	$out[] = '<p class="from">This message list is from: ' . esc_html( $form_name ) . '</p>';
-	$out[] = '<div class="filter-row"><span>Search for:</span><input type="text" size="14" disabled> <span>From:</span><input type="text" size="14" disabled> <span>To:</span><input type="text" size="10" disabled> <span>In:</span><select disabled><option selected>10 - ' . esc_html( $form_name ) . '</option></select> <label><input type="checkbox" disabled> Paid Only</label> <span>Username:</span><input type="text" size="16" disabled> <button type="button" class="btn-primary">Filter</button> <button type="button" class="btn-outline">Export to CSV</button> <button type="button" class="btn-outline">Reset</button></div>';
+	$out[] = '<div class="filter-row"><span>Search for:</span><input type="text" id="fSearch" size="14"> <span>From:</span><input type="text" id="fFrom" size="12" placeholder="yyyy-mm-dd"> <span>To:</span><input type="text" id="fTo" size="10" placeholder="yyyy-mm-dd"> <span>In:</span><select id="fIn"><option selected>10 - ' . esc_html( $form_name ) . '</option></select> <label><input type="checkbox" id="fPaidOnly"> Paid Only</label> <span>Username:</span><input type="text" id="fUser" size="16"> <button type="button" class="btn-primary" id="fApply">Filter</button> <button type="button" class="btn-outline" id="fExport">Export to CSV</button> <button type="button" class="btn-outline" id="fReset">Reset</button></div>';
 	$out[] = '</div>';
-	$out[] = '<p class="show-all"><label><input type="checkbox" checked disabled> Show all entry details</label><span class="page-badge">' . $pages . '</span></p>';
-	$out[] = '<table class="msglist"><thead><tr><th><input type="checkbox" disabled></th><th>ID</th><th>Form</th><th>Date</th><th>Email</th><th>IP Address</th><th>Payment Info</th><th>Registered User</th><th>Status</th><th>Options</th></tr></thead><tbody>';
+	$out[] = '<p class="show-all"><label><input type="checkbox" id="showAll" checked> Show all entry details</label><span class="page-badge" id="pageBadge">' . $pages . '</span></p>';
+	$out[] = '<table class="msglist" id="msgTable"><thead><tr><th><input type="checkbox" id="selectAll"></th><th>ID</th><th>Form</th><th>Date</th><th>Email</th><th>IP Address</th><th>Payment Info</th><th>Registered User</th><th>Status</th><th>Options</th></tr></thead><tbody>';
 
 	$current_month = '';
 	foreach ( $entries as $entry ) {
@@ -5490,24 +5495,28 @@ function cffdr10_display_html( array $entries ): string {
 			$registered_user = 'User #' . (int) $entry['user_id'];
 		}
 
-		$status = '' !== $registered_user ? $registered_user : 'Anonymous user';
-		$email  = (string) ( $entry['email_address'] ?? '' );
-		$ip     = (string) ( $entry['ip_address'] ?? '' );
-		$date   = $ts > 0 ? wp_date( 'Y-m-d H:i', $ts ) : '';
+		$status        = '' !== $registered_user ? $registered_user : 'Anonymous user';
+		$email         = (string) ( $entry['email_address'] ?? '' );
+		$ip            = (string) ( $entry['ip_address'] ?? '' );
+		$date          = $ts > 0 ? wp_date( 'Y-m-d H:i', $ts ) : '';
+		$entry_id      = (int) ( $entry['id'] ?? 0 );
+		$paid_button   = 1 === $paid_status ? 'Change to UNPAID' : 'Change to PAID';
 
-		$out[] = '<tr class="entry">'
-			. '<td><input type="checkbox" disabled></td>'
-			. '<td>' . esc_html( cffdr10_flatten_value( $entry['id'] ?? '' ) ) . '</td>'
+		$out[] = '<tr class="entry" data-id="' . $entry_id . '" data-ts="' . $ts . '" data-paid="' . $paid_status . '" data-user="' . esc_attr( $registered_user ) . '" data-email="' . esc_attr( $email ) . '">'
+			. '<td><input type="checkbox" class="rowcheck"></td>'
+			. '<td class="idcell" title="Show/hide entry details">' . $entry_id . '</td>'
 			. '<td>10</td>'
 			. '<td>' . esc_html( $date ) . '</td>'
 			. '<td>' . esc_html( $email ) . '</td>'
 			. '<td>' . ( '' !== $ip ? '<span class="ip">' . esc_html( $ip ) . '</span>' : '' ) . '</td>'
-			. '<td>' . $payment . '</td>'
+			. '<td class="payment">' . $payment . '</td>'
 			. '<td>' . esc_html( $registered_user ) . '</td>'
 			. '<td class="status">' . esc_html( $status ) . '</td>'
 			. '<td class="options">'
-			. ( 1 === $paid_status ? '' : '<button type="button">Change to PAID</button>' )
-			. '<button type="button">Edit (Raw)</button><button type="button">Send Mails</button><button type="button">Delete</button>'
+			. '<button type="button" class="btn-paidtoggle">' . $paid_button . '</button>'
+			. '<button type="button" class="btn-editraw">Edit (Raw)</button>'
+			. '<button type="button" class="btn-mail">Send Mails</button>'
+			. '<button type="button" class="btn-delete">Delete</button>'
 			. '</td></tr>';
 
 		$detail_lines = array();
@@ -5525,7 +5534,7 @@ function cffdr10_display_html( array $entries ): string {
 			if ( '' === trim( $label_html ) ) {
 				$label_html = esc_html( (string) $detail['name'] );
 			}
-			$value_text = cffdr10_flatten_value( $detail['value'] ?? '' );
+			$value_text     = cffdr10_flatten_value( $detail['value'] ?? '' );
 			$detail_lines[] = '<p class="detail-line">' . $label_html . ( false !== strpos( $label_html, '<' ) ? ' ' : ': ' ) . esc_html( $value_text ) . '</p>';
 		}
 
@@ -5540,7 +5549,7 @@ function cffdr10_display_html( array $entries ): string {
 			$form_page = home_url( '/pre-order-drinks/' );
 		}
 		$detail_lines[] = '<div class="detail-blank"></div>';
-		$detail_lines[] = '<p class="detail-line">Form Page: <a href="' . esc_url( $form_page ) . '">' . esc_html( $form_page ) . '</a></p>';
+		$detail_lines[] = '<p class="detail-line formpage">Form Page: <a href="' . esc_url( $form_page ) . '">' . esc_html( $form_page ) . '</a></p>';
 
 		$pdf_url = '';
 		foreach ( array( 'pdf', 'pdf_url', 'document_url' ) as $pdf_key ) {
@@ -5551,17 +5560,228 @@ function cffdr10_display_html( array $entries ): string {
 		}
 		if ( '' !== $pdf_url ) {
 			$detail_lines[] = '<div class="detail-blank"></div>';
-			$detail_lines[] = '<p class="detail-line">PDF: <a href="' . esc_url( $pdf_url ) . '">' . esc_html( $pdf_url ) . '</a></p>';
+			$detail_lines[] = '<p class="detail-line pdfline">PDF: <a href="' . esc_url( $pdf_url ) . '">' . esc_html( $pdf_url ) . '</a></p>';
 		}
 
 		$out[] = '<tr class="detail"><td colspan="10">' . implode( "\n", $detail_lines ) . '</td></tr>';
 	}
 
 	$out[] = '</tbody></table>';
+	$out[] = '<div class="modal" id="editModal"><div class="modal-box"><h2>Edit (Raw)</h2><textarea id="editText"></textarea><div class="modal-actions"><button type="button" class="btn-outline" id="editCancel">Cancel</button> <button type="button" class="btn-primary" id="editSave">Save</button></div></div></div>';
+	$out[] = <<<'SCRIPT'
+<script>
+(function(){
+var table=document.getElementById('msgTable');
+var showAll=document.getElementById('showAll');
+function entries(){return Array.prototype.slice.call(table.querySelectorAll('tr.entry'));}
+function detailOf(tr){return tr.nextElementSibling && tr.nextElementSibling.classList.contains('detail') ? tr.nextElementSibling : null;}
+function setDetailVisible(tr,visible){var d=detailOf(tr); if(d){ d.style.display=visible?'':'none'; }}
+function refreshMonths(){
+  var months=Array.prototype.slice.call(table.querySelectorAll('tr.month'));
+  months.forEach(function(m){
+    var has=false, n=m.nextElementSibling;
+    while(n && !n.classList.contains('month')){
+      if(n.classList.contains('entry') && n.style.display!=='none'){ has=true; break; }
+      n=n.nextElementSibling;
+    }
+    m.style.display=has?'':'none';
+  });
+}
+function parseDateInput(v,endOfDay){
+  if(!v){return null;}
+  var parts=v.trim().split(/[-/]/);
+  if(parts.length!==3){return null;}
+  var y=parseInt(parts[0],10), mo=parseInt(parts[1],10)-1, d=parseInt(parts[2],10);
+  if(isNaN(y)||isNaN(mo)||isNaN(d)){return null;}
+  var dt=new Date(y,mo,d,endOfDay?23:0,endOfDay?59:0,endOfDay?59:0);
+  return dt.getTime()/1000;
+}
+function applyFilter(){
+  var q=document.getElementById('fSearch').value.trim().toLowerCase();
+  var user=document.getElementById('fUser').value.trim().toLowerCase();
+  var paidOnly=document.getElementById('fPaidOnly').checked;
+  var from=parseDateInput(document.getElementById('fFrom').value,false);
+  var to=parseDateInput(document.getElementById('fTo').value,true);
+  entries().forEach(function(tr){
+    var d=detailOf(tr);
+    var hay=(tr.getAttribute('data-id')+' '+tr.getAttribute('data-email')+' '+(d?d.textContent:'')).toLowerCase();
+    var ok=true;
+    if(q && hay.indexOf(q)===-1){ ok=false; }
+    if(user && (tr.getAttribute('data-user')||'').toLowerCase().indexOf(user)===-1){ ok=false; }
+    if(paidOnly && tr.getAttribute('data-paid')!=='1'){ ok=false; }
+    var ts=parseInt(tr.getAttribute('data-ts')||'0',10);
+    if(from!==null && ts<from){ ok=false; }
+    if(to!==null && ts>to){ ok=false; }
+    tr.style.display=ok?'':'none';
+    if(d){ d.style.display=(ok && showAll.checked)?'':'none'; }
+  });
+  refreshMonths();
+}
+function resetFilter(){
+  document.getElementById('fSearch').value='';
+  document.getElementById('fFrom').value='';
+  document.getElementById('fTo').value='';
+  document.getElementById('fUser').value='';
+  document.getElementById('fPaidOnly').checked=false;
+  document.getElementById('fIn').selectedIndex=0;
+  applyFilter();
+}
+function csvEscape(v){
+  v=(v===null||v===undefined)?'':String(v);
+  if(v.indexOf('"')!==-1||v.indexOf(',')!==-1||v.indexOf("\n")!==-1){ return '"'+v.replace(/"/g,'""')+'"'; }
+  return v;
+}
+function exportCsv(){
+  var rows=[['ID','Form','Date','Email','IP Address','Payment Info','Registered User','Status','Details']];
+  entries().forEach(function(tr){
+    if(tr.style.display==='none'){return;}
+    var tds=tr.querySelectorAll('td');
+    var d=detailOf(tr);
+    var details='';
+    if(d){
+      var lines=[];
+      d.querySelectorAll('p.detail-line').forEach(function(p){ lines.push(p.textContent.trim()); });
+      details=lines.join('; ');
+    }
+    rows.push([
+      tds[1].textContent.trim(), tds[2].textContent.trim(), tds[3].textContent.trim(), tds[4].textContent.trim(),
+      tds[5].textContent.trim(), tds[6].textContent.trim().replace(/\s+/g,' '), tds[7].textContent.trim(), tds[8].textContent.trim(), details
+    ]);
+  });
+  var csv=rows.map(function(r){return r.map(csvEscape).join(',');}).join("\n");
+  var blob=new Blob(["\ufeff"+csv],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='calculated-fields-id-10.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(a.href);},500);
+}
+document.getElementById('fApply').addEventListener('click',applyFilter);
+document.getElementById('fReset').addEventListener('click',resetFilter);
+document.getElementById('fExport').addEventListener('click',exportCsv);
+document.getElementById('fSearch').addEventListener('input',applyFilter);
+document.getElementById('fUser').addEventListener('input',applyFilter);
+document.getElementById('fPaidOnly').addEventListener('change',applyFilter);
+document.getElementById('aiFilterBtn').addEventListener('click',function(){document.getElementById('fSearch').focus();});
+showAll.addEventListener('change',function(){
+  entries().forEach(function(tr){ if(tr.style.display!=='none'){ setDetailVisible(tr,showAll.checked); } });
+});
+document.getElementById('selectAll').addEventListener('change',function(e){
+  entries().forEach(function(tr){
+    if(tr.style.display==='none'){return;}
+    var cb=tr.querySelector('.rowcheck'); if(cb){ cb.checked=e.target.checked; }
+  });
+});
+table.addEventListener('click',function(e){
+  var tr=e.target;
+  while(tr && !(tr.classList && tr.classList.contains('entry'))){ tr=tr.parentElement; }
+  if(!tr){return;}
+  var idcell=e.target.classList && e.target.classList.contains('idcell');
+  if(idcell){
+    var d=detailOf(tr);
+    if(d){ d.style.display=(d.style.display==='none')?'':'none'; }
+    return;
+  }
+  if(e.target.classList.contains('btn-paidtoggle')){
+    var paid=tr.getAttribute('data-paid')==='1';
+    var cell=tr.querySelector('td.payment');
+    var price='';
+    if(cell){ var m=cell.textContent.match(/Final price:\s*([0-9.,]+)/); if(m){price=m[1];} }
+    tr.setAttribute('data-paid',paid?'0':'1');
+    if(cell){ cell.innerHTML='Final price:'+(price?'<br>'+price:'')+'<br>'+(paid?'<span class="notpaid">Not Paid</span>':'<span class="paid">Paid</span>'); }
+    e.target.textContent=paid?'Change to PAID':'Change to UNPAID';
+    return;
+  }
+  if(e.target.classList.contains('btn-mail')){
+    var em=tr.getAttribute('data-email')||'';
+    if(em){ window.location.href='mailto:'+em; }
+    return;
+  }
+  if(e.target.classList.contains('btn-delete')){
+    if(confirm('Delete entry '+tr.getAttribute('data-id')+' from this copy?')){
+      var d2=detailOf(tr);
+      tr.parentNode.removeChild(tr);
+      if(d2){ d2.parentNode.removeChild(d2); }
+      refreshMonths();
+    }
+    return;
+  }
+  if(e.target.classList.contains('btn-editraw')){
+    openEditor(tr);
+  }
+});
+var modal=document.getElementById('editModal');
+var editText=document.getElementById('editText');
+var editingRow=null;
+function openEditor(tr){
+  editingRow=tr;
+  var d=detailOf(tr);
+  var lines=[];
+  if(d){
+    d.querySelectorAll('p.detail-line:not(.formpage):not(.pdfline)').forEach(function(p){ lines.push(p.textContent.trim()); });
+  }
+  editText.value=lines.join("\n");
+  modal.classList.add('open');
+}
+document.getElementById('editCancel').addEventListener('click',function(){ modal.classList.remove('open'); editingRow=null; });
+document.getElementById('editSave').addEventListener('click',function(){
+  if(!editingRow){ modal.classList.remove('open'); return; }
+  var d=detailOf(editingRow);
+  if(d){
+    var keep=[];
+    d.querySelectorAll('p.detail-line.formpage,p.detail-line.pdfline,.detail-blank').forEach(function(n){ keep.push(n); });
+    d.querySelectorAll('p.detail-line:not(.formpage):not(.pdfline)').forEach(function(n){ n.parentNode.removeChild(n); });
+    var anchor=keep.length?keep[0]:null;
+    editText.value.split(/\r?\n/).forEach(function(line){
+      if(!line.trim()){return;}
+      var p=document.createElement('p');
+      p.className='detail-line';
+      p.textContent=line.trim();
+      if(anchor){ d.insertBefore(p,anchor); } else { d.appendChild(p); }
+    });
+  }
+  modal.classList.remove('open');
+  editingRow=null;
+});
+})();
+</script>
+SCRIPT;
 	$out[] = '</body></html>';
 
 	return implode( "\n", $out );
 }
+
+add_action(
+	'admin_init',
+	static function () {
+		if ( get_option( 'cffdr10_saves_cleared_v531' ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		foreach ( cffdr10_files() as $cffdr10_file ) {
+			if ( is_file( $cffdr10_file['path'] ) ) {
+				@unlink( $cffdr10_file['path'] );
+			}
+		}
+		$cffdr10_dir = cffdr10_archive_dir();
+		if ( is_dir( $cffdr10_dir ) ) {
+			$cffdr10_names = scandir( $cffdr10_dir );
+			if ( is_array( $cffdr10_names ) ) {
+				foreach ( $cffdr10_names as $cffdr10_name ) {
+					if ( preg_match( '/^\d{4}-/', $cffdr10_name ) ) {
+						$cffdr10_path = $cffdr10_dir . '/' . $cffdr10_name;
+						if ( is_file( $cffdr10_path ) ) {
+							@unlink( $cffdr10_path );
+						}
+					}
+				}
+			}
+		}
+		update_option( 'cffdr10_saves_cleared_v531', 1, false );
+	}
+);
 
 function cffdr10_generate( string $archive_year = '2026' ) {
 	$entries = cffcr_fetch_entries( 10 );
@@ -5713,7 +5933,7 @@ function cffdr_render_archive_id10_page(): void {
 	?>
 	<div class="wrap cffcr">
 		<h1>Archive ID 10</h1>
-		<p class="cffcr-muted">Frozen yearly archives of the raw Calculated Fields Form ID 10 entry export — every CFF field in CFF's own format, exactly as submitted, with no Drinks Report processing. The “as displayed” HTML copy mirrors the Calculated Fields Form Message List for ID 10.</p>
+		<p class="cffcr-muted">Frozen yearly archives of the raw Calculated Fields Form ID 10 entry export — every CFF field in CFF's own format, exactly as submitted, with no Drinks Report processing. The “as displayed” HTML is a working copy of the Calculated Fields Form Message List for ID 10 (filters, paid toggle, raw edit and CSV export work within the page).</p>
 
 		<?php if ( is_array( $notice ) ) : ?>
 			<div class="notice notice-<?php echo esc_attr( $notice['type'] ); ?> is-dismissible">
