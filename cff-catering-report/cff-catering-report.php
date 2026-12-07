@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.522
+ * Version:           2.4.523
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.522' );
+define( 'CFFCR_VERSION', '2.4.523' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5269,13 +5269,10 @@ function cffdr_render_page(): void {
 
 		<h2>Windows Refresh Scripts</h2>
 		<p class="cffcr-muted">
-			Download these files to the same folder, and double-click <code>refresh-drinks-report.bat</code> to renew the resources.
-			This action will reindex the site while updating and saving all five files in the <code>Drinks report</code>
-			folder on your local machine. You will then be able to open a report.
-			The PowerShell file is prepared for <strong><?php echo esc_html( home_url() ); ?></strong>.
-			It reads <code>opencode.json</code> for credentials when present; otherwise, you will be prompted for a
-			WordPress username and application password. No password is stored in either file, and the form ID and
-			exclusions come from this page.
+			Download all files to the same folder, then double-click <code>refresh-drinks-report.bat</code> to refresh the resources. This will reindex the site and update all files in the Drinks Report folder on your computer. Once complete, you can open a report.
+		</p>
+		<p class="cffcr-muted">
+			The PowerShell script is configured for https://theyorkshireweddingawards.uk. It reads credentials from <code>opencode.json</code>, if available; otherwise, it prompts you for a WordPress username and application password. Neither file stores your password. The form ID and exclusions are taken from this page.
 		</p>
 		<table class="widefat striped cffcr-files">
 			<tbody>
