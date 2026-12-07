@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.549
+ * Version:           2.4.550
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.549' );
+define( 'CFFCR_VERSION', '2.4.550' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5728,6 +5728,89 @@ function cffdr10_generate_full_id_backup( int $source_id ) {
 		'source' => $source_id,
 	);
 }
+
+add_action(
+	'rest_api_init',
+	static function () {
+		register_rest_route(
+			'cffcr/v1',
+			'/diag-cff-pdf3',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
+				'callback'            => static function () {
+					global $wpdb;
+					$settings = $wpdb->prefix . 'cp_calculated_fields_form_settings';
+					$structs  = array();
+					foreach ( array( 10, 16 ) as $fid ) {
+						$raw      = (string) $wpdb->get_var( $wpdb->prepare( "SELECT form_structure FROM `{$settings}` WHERE id = %d", $fid ) );
+						$decoded  = json_decode( $raw, true );
+						$structs[ $fid ] = array(
+							'len'     => strlen( $raw ),
+							'decoded' => is_array( $decoded ) ? ( isset( $decoded[0] ) && is_array( $decoded[0] ) ? $decoded[0] : $decoded ) : null,
+						);
+					}
+					$diffs = array();
+					$f10   = is_array( $structs[10]['decoded'] ?? null ) ? $structs[10]['decoded'] : array();
+					$f16   = is_array( $structs[16]['decoded'] ?? null ) ? $structs[16]['decoded'] : array();
+					$max   = max( count( $f10 ), count( $f16 ) );
+					for ( $i = 0; $i < $max; $i++ ) {
+						$a = $f10[ $i ] ?? null;
+						$b = $f16[ $i ] ?? null;
+						if ( $a !== $b ) {
+							$keys = array();
+							if ( is_array( $a ) && is_array( $b ) ) {
+								foreach ( array_unique( array_merge( array_keys( $a ), array_keys( $b ) ) ) as $k ) {
+									if ( ( $a[ $k ] ?? null ) !== ( $b[ $k ] ?? null ) ) {
+										$keys[] = (string) $k;
+									}
+								}
+							}
+							$diffs[] = array(
+								'index' => $i,
+								'keys'  => $keys,
+								'name10' => is_array( $a ) ? (string) ( $a['name'] ?? '' ) : '',
+								'name16' => is_array( $b ) ? (string) ( $b['name'] ?? '' ) : '',
+							);
+						}
+						if ( count( $diffs ) >= 25 ) {
+							break;
+						}
+					}
+					$data_info = array();
+					$posts     = cffdr10_posts_table();
+					if ( null !== $posts ) {
+						foreach ( array( 163, 176 ) as $sid ) {
+							$raw = (string) $wpdb->get_var( $wpdb->prepare( "SELECT data FROM `{$posts}` WHERE id = %d", $sid ) );
+							preg_match_all( '/fieldname\d+/', $raw, $mm );
+							$jsond = json_decode( $raw, true );
+							$und   = @unserialize( $raw, array( 'allowed_classes' => false ) );
+							$data_info[ $sid ] = array(
+								'len'         => strlen( $raw ),
+								'first_char'  => substr( $raw, 0, 1 ),
+								'json_type'   => gettype( $jsond ),
+								'unser_type'  => gettype( $und ),
+								'unser_keys'  => is_array( $und ) ? array_keys( $und ) : array(),
+								'fieldtokens' => array_values( array_unique( $mm[0] ?? array() ) ),
+							);
+						}
+					}
+					return new WP_REST_Response(
+						array(
+							'len10' => $structs[10]['len'] ?? 0,
+							'len16' => $structs[16]['len'] ?? 0,
+							'count10' => count( $f10 ),
+							'count16' => count( $f16 ),
+							'diffs' => $diffs,
+							'data'  => $data_info,
+						),
+						200
+					);
+				},
+			)
+		);
+	}
+);
 
 function cffdr10_render_copy_box(): void {
 	$counts  = cffdr10_form_counts();
