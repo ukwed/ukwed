@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.568 — 2026-12-07
+
+- Same Archived: relabelling extended to Form 17 (2026 Awards Food Menu Order Form → “Archived: 2026 Awards Food Menu Order Form”) and to any other “Cloned:” forms, once, on first admin load after upload. Plugin bumped to 2.4.568.
+
 ## v2.4.567 — 2026-12-07
 
 - Generate Full ID Backup now names the new form **Archived: {old form name}** automatically (no “Cloned:” naming anywhere); the existing Form 16 is renamed the same way on first admin load after upload, and the Archive box relocates Archived: rows. Plugin bumped to 2.4.567.
