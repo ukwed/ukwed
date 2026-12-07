@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.589 — 2026-12-07
+
+- ID/Invoice No search is now presented in its own grey sub-box inside the bigger filter box, pinned at its bottom-right. Plugin bumped to 2.4.589.
+
 ## v2.4.588 — 2026-12-07
 
 - ID/Invoice No search box moved back below the Filter / Export to CSV / Reset filter box (right-aligned under the Username filter), rather than inline on the filter row. Plugin bumped to 2.4.588.
