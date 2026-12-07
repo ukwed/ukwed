@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.576
+ * Version:           2.4.577
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.576' );
+define( 'CFFCR_VERSION', '2.4.577' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6184,6 +6184,20 @@ add_action(
 			try {
 				var searchInput = document.querySelector('input[name*="search" i], input[id*="search" i]');
 				if (!searchInput) {
+					document.querySelectorAll('label').forEach(function (lab) {
+						if (searchInput) { return; }
+						if ((lab.textContent || '').toLowerCase().indexOf('search for') === -1) { return; }
+						if (lab.control) { searchInput = lab.control; return; }
+						if (lab.htmlFor) { searchInput = document.getElementById(lab.htmlFor); return; }
+						var innerInput = lab.querySelector('input');
+						if (innerInput) { searchInput = innerInput; return; }
+						if (lab.parentElement) {
+							var wrapInput = lab.parentElement.querySelector('input');
+							if (wrapInput) { searchInput = wrapInput; }
+						}
+					});
+				}
+				if (!searchInput) {
 					document.querySelectorAll('label,span,td,th,div').forEach(function (el) {
 						if (searchInput || el.children.length > 0) { return; }
 						if ((el.textContent || '').trim().toLowerCase() === 'search for:') {
@@ -6195,6 +6209,14 @@ add_action(
 							searchInput = n;
 						}
 					});
+				}
+				if (!searchInput) {
+					var textInputs = document.querySelectorAll('input[type="text"], input:not([type])');
+					for (var ti = 0; ti < textInputs.length; ti++) {
+						var prevEl = textInputs[ti].previousElementSibling;
+						var parentText = textInputs[ti].parentElement ? (textInputs[ti].parentElement.textContent || '') : '';
+						if ((prevEl && (prevEl.textContent || '').indexOf('Search for') !== -1) || parentText.indexOf('Search for') !== -1) { searchInput = textInputs[ti]; break; }
+					}
 				}
 				if (searchInput) {
 					var refreshMonthRows = function () {
@@ -6241,8 +6263,16 @@ add_action(
 							if (applyIdSearch()) { e.preventDefault(); e.stopPropagation(); }
 						}, true);
 					}
+					document.querySelectorAll('button, input[type="submit"], a').forEach(function (btn) {
+						var btnText = ((btn.textContent || btn.value || '').trim().toLowerCase());
+						if (btnText !== 'filter') { return; }
+						btn.addEventListener('click', function (e) {
+							if (applyIdSearch()) { e.preventDefault(); e.stopPropagation(); }
+						}, true);
+					});
 					searchInput.addEventListener('input', function () {
-						if (!/^\d+$/.test((searchInput.value || '').trim())) { restoreAllRows(); }
+						if (/^\d+$/.test((searchInput.value || '').trim())) { applyIdSearch(); }
+						else { restoreAllRows(); }
 					});
 				}
 			} catch (e) {}
