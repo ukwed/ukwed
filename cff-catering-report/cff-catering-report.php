@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.591
+ * Version:           2.4.592
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.591' );
+define( 'CFFCR_VERSION', '2.4.592' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6053,6 +6053,40 @@ add_action(
 								invoiceTd.textContent = (window.cffdr10InvoiceMap && window.cffdr10InvoiceMap[entryIdText]) ? window.cffdr10InvoiceMap[entryIdText] : entryIdText;
 								r.insertBefore(invoiceTd, rc[eIdx + 1] || null);
 							});
+						}
+					}
+				}
+			} catch (e) {}
+
+			// Archived/cloned forms: Payment Info column is not needed.
+			try {
+				var payParams = new URLSearchParams(window.location.search);
+				var payCalId = parseInt(payParams.get('cal') || '0', 10);
+				var fromMatch = (document.body.textContent || '').match(/This message list is from:\s*([^\r\n]+)/i);
+				var isArchivedForm = (payCalId === 16 || payCalId === 17 || (fromMatch && /^Archived:/i.test(fromMatch[1].trim())));
+				if (isArchivedForm) {
+					var payTable = null;
+					document.querySelectorAll('table').forEach(function (tbl) {
+						if (payTable) { return; }
+						var htr = tbl.querySelector('thead tr');
+						var headText = htr ? (htr.textContent || '') : '';
+						if (headText.indexOf('Payment Info') !== -1 && headText.indexOf('IP Address') !== -1) { payTable = tbl; }
+					});
+					if (payTable) {
+						var pHeadRow = payTable.querySelector('thead tr');
+						if (pHeadRow) {
+							var pCells = pHeadRow.querySelectorAll('th,td');
+							var pIdx = -1;
+							for (var pi = 0; pi < pCells.length; pi++) {
+								if ((pCells[pi].textContent || '').trim().toLowerCase() === 'payment info') { pIdx = pi; break; }
+							}
+							if (pIdx >= 0) {
+								pCells[pIdx].style.display = 'none';
+								payTable.querySelectorAll('tbody tr').forEach(function (r) {
+									var rc2 = r.querySelectorAll('td');
+									if (rc2[pIdx]) { rc2[pIdx].style.display = 'none'; }
+								});
+							}
 						}
 					}
 				}

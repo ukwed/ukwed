@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.592 — 2026-12-08
+
+- Archived/cloned forms’ entry lists no longer show the Payment Info column in the backend (Forms 16/17 and any “Archived:” form); other forms unchanged. Plugin bumped to 2.4.592.
+
 ## v2.4.591 — 2026-12-07
 
 - ID/Invoice No search grey sub-box now sits inline on the Filter / Export to CSV / Reset row at the far right (after Reset, floated/auto-margined to the right edge), matching the supplied screenshot layout. Plugin bumped to 2.4.591.
