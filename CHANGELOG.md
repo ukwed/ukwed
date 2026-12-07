@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.546 — 2026-12-07
+
+- Simplified the Archive box layout: Step 1 is one line (form-to-copy-from select + entry count + Generate Backup button, backups list beneath), Step 2 shows “Copy from: <selected form>” as text with the target select and Copy button on one line. The old duplicate source select, long notes and PDF-repair line were removed from the box. Plugin bumped to 2.4.546.
+
 ## v2.4.545 — 2026-12-07
 
 - Archive box copy process restructured into two clear steps: **Step 1 — Generate Backup** (select the form to copy from first, then Generate Backup; backups listed with download links) and **Step 2 — Copy records** (source synced from Step 1, select target form, copy — now requires the Step 1 backup for that source form first). Plugin bumped to 2.4.545.
