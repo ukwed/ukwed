@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.590 — 2026-12-07
+
+- ID/Invoice No grey sub-box dropped down into reserved space at the bottom of the filter box, so it no longer covers the Username/Filter controls above it. Plugin bumped to 2.4.590.
+
 ## v2.4.589 — 2026-12-07
 
 - ID/Invoice No search is now presented in its own grey sub-box inside the bigger filter box, pinned at its bottom-right. Plugin bumped to 2.4.589.
