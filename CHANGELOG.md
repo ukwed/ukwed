@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.540 — 2026-12-07
+
+- Temporary read-only diagnostic (`cffcr/v1/diag-cff-pdf`) to locate Calculated Fields Form per-entry PDF files on the server (their links are `md5(entry_id).pdf` under uploads) ahead of linking Form 16 copies through to them. To be removed once the PDF copy lands. Plugin bumped to 2.4.540.
+
 ## v2.4.539 — 2026-12-07
 
 - Archive box heading size now matches the Form List / Items List heading on the Calculated Fields screen (copied from that heading’s computed font size when the page loads). Plugin bumped to 2.4.539.

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.539
+ * Version:           2.4.540
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.539' );
+define( 'CFFCR_VERSION', '2.4.540' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5310,6 +5310,83 @@ add_action(
 
 		wp_safe_redirect( admin_url( 'admin.php?page=cp_calculated_fields_form' ) );
 		exit;
+	}
+);
+
+add_action(
+	'rest_api_init',
+	static function () {
+		register_rest_route(
+			'cffcr/v1',
+			'/diag-cff-pdf',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
+				'callback'            => static function () {
+					global $wpdb;
+					$uploads   = wp_upload_dir();
+					$base      = trailingslashit( $uploads['basedir'] );
+					$dirs      = array();
+					$exists    = array();
+					$table     = cffdr10_posts_table();
+					$first_ids = array();
+					if ( $table ) {
+						$first_ids = array_map( 'intval', (array) $wpdb->get_col( "SELECT id FROM `{$table}` WHERE formid = 10 ORDER BY id ASC LIMIT 5" ) );
+					}
+					foreach ( array( 'cff', 'calculated-fields-form', 'cp-calculated-fields-form' ) as $sub ) {
+						$dir      = $base . $sub;
+						$listing  = array();
+						$file_count = 0;
+						if ( is_dir( $dir ) ) {
+							$names = scandir( $dir );
+							if ( is_array( $names ) ) {
+								foreach ( $names as $name ) {
+									if ( '.' === $name || '..' === $name ) {
+										continue;
+									}
+									$file_count++;
+									if ( count( $listing ) < 15 ) {
+										$listing[] = $name;
+									}
+								}
+							}
+						}
+						$dirs[ $sub ] = array( 'exists' => is_dir( $dir ), 'count' => $file_count, 'sample' => $listing );
+						foreach ( $first_ids as $fid ) {
+							$exists[ $sub . '/' . $fid ] = file_exists( $dir . '/' . md5( (string) $fid ) . '.pdf' );
+						}
+					}
+					$found = array();
+					if ( ! empty( $first_ids ) && is_dir( $base ) ) {
+						$target = md5( (string) $first_ids[0] ) . '.pdf';
+						$it     = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $base, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::SELF_FIRST );
+						$depth  = $it->getDepth();
+						foreach ( $it as $file_info ) {
+							if ( $file_info->isFile() && $file_info->getFilename() === $target ) {
+								$found[] = $file_info->getPathname();
+								if ( count( $found ) >= 5 ) {
+									break;
+								}
+							}
+							if ( $it->getDepth() > 3 ) {
+								break;
+							}
+						}
+					}
+					return new WP_REST_Response(
+						array(
+							'basedir'   => $uploads['basedir'] ?? '',
+							'dirs'      => $dirs,
+							'exists'    => $exists,
+							'first_ids' => $first_ids,
+							'found'     => $found,
+							'counts'    => cffdr10_form_counts(),
+						),
+						200
+					);
+				},
+			)
+		);
 	}
 );
 
