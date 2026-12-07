@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.596
+ * Version:           2.4.597
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.596' );
+define( 'CFFCR_VERSION', '2.4.597' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6142,13 +6142,24 @@ add_action(
 							line.appendChild(document.createTextNode(' ' + val));
 							wrapEl.appendChild(line);
 						});
-						setTimeout(function () {
-							if (firstLabel && detailCell.textContent.indexOf(firstLabel) !== -1) { return; }
-							if (detailCell.querySelector('[data-cffdr10-fill]')) { return; }
-							detailCell.insertBefore(wrapEl, detailCell.firstChild);
-							removeHiddenAuxLines();
-							boldDetailLabels();
-						}, 900);
+						[900, 2500, 5000].forEach(function (delayMs) {
+							setTimeout(function () {
+								var outsideText = '';
+								detailCell.childNodes.forEach(function (n) {
+									if (n !== wrapEl) { outsideText += n.textContent || ''; }
+								});
+								if (firstLabel && outsideText.indexOf(firstLabel) !== -1) {
+									if (wrapEl.parentNode) { wrapEl.parentNode.removeChild(wrapEl); }
+									boldDetailLabels();
+									return;
+								}
+								if (delayMs === 5000 && !wrapEl.parentNode && !detailCell.querySelector('[data-cffdr10-fill]')) {
+									detailCell.insertBefore(wrapEl, detailCell.firstChild);
+									removeHiddenAuxLines();
+									boldDetailLabels();
+								}
+							}, delayMs);
+						});
 					});
 				}).catch(function () {});
 			} catch (e) {}
