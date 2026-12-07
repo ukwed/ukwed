@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.568
+ * Version:           2.4.569
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.568' );
+define( 'CFFCR_VERSION', '2.4.569' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5938,6 +5938,26 @@ add_action(
 					if (tbodyClone) {
 						keptRows.forEach(function (r) { tbodyClone.appendChild(r); });
 					}
+					var invoiceIdx = 1;
+					var headRow = miniTableAll.querySelector('thead tr');
+					if (headRow) {
+						var headCells = headRow.querySelectorAll('th,td');
+						for (var hi = 0; hi < headCells.length; hi++) {
+							if ((headCells[hi].textContent || '').trim().toLowerCase() === 'id') { invoiceIdx = hi; break; }
+						}
+						var invoiceTh = document.createElement('th');
+						invoiceTh.textContent = 'Invoice No';
+						headRow.insertBefore(invoiceTh, headCells[invoiceIdx + 1] || null);
+					}
+					var cloneColgroup = miniTableAll.querySelector('colgroup');
+					if (cloneColgroup) {
+						var cloneCols = cloneColgroup.querySelectorAll('col');
+						cloneColgroup.insertBefore(document.createElement('col'), cloneCols[invoiceIdx + 1] || null);
+					}
+					miniTableAll.querySelectorAll('tbody tr').forEach(function (r) {
+						var rowCells = r.querySelectorAll('td');
+						r.insertBefore(document.createElement('td'), rowCells[invoiceIdx + 1] || null);
+					});
 					clonedRows.forEach(function (item) {
 						if (item.row.parentNode) { item.row.parentNode.removeChild(item.row); }
 					});
