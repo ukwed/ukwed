@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.522 — 2026-12-07
+
+- Catering Report Windows Refresh Scripts wording replaced with the supplied two-paragraph text (download all files / double-click refresh-food-report.bat / Food Menu Report folder; PowerShell configured for https://theyorkshireweddingawards.uk, credentials from opencode.json or prompt, neither file stores password, form ID and exclusions taken from the page). Plugin bumped to 2.4.522.
+
 ## v2.4.521 — 2026-12-07
 
 - Every report’s Archive box now shows “Archive folder on this server: …” directly below the “Frozen copies of the files above…” sentence — Catering, Drinks, Tickets, Supplier Choice and Award Contenders added (Sponsors + More already had it). Plugin bumped to 2.4.521, Award Contenders module to 1.3.77.
