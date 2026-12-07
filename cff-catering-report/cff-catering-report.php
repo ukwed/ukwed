@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.548
+ * Version:           2.4.549
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.548' );
+define( 'CFFCR_VERSION', '2.4.549' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5744,7 +5744,7 @@ function cffdr10_render_copy_box(): void {
 			<script type="application/json" id="cffdr10-counts-data"><?php echo wp_json_encode( $cffdr10_counts ); ?></script>
 
 			<p style="margin:0 0 8px;"><strong>Generate Full ID Backup</strong></p>
-			<p style="color:#646970;margin:0 0 8px;">Duplicates the selected form with a new ID and copies all its records (and PDFs) across automatically.</p>
+			<p style="color:#646970;margin:0 0 8px;">Duplicates the selected form with a new ID including copies of all records (and PDFs) automatically.</p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="cffdr10_copy16">
 				<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
