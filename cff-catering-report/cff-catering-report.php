@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.543
+ * Version:           2.4.544
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.543' );
+define( 'CFFCR_VERSION', '2.4.544' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5227,30 +5227,117 @@ function cffdr10_form_counts(): array {
 	return $counts;
 }
 
-function cffdr10_copy_records_to_16() {
+function cffdr10_forms_list(): array {
+	global $wpdb;
+	$table = $wpdb->prefix . 'cp_calculated_fields_form_settings';
+	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
+		return array();
+	}
+	$rows = $wpdb->get_results( "SELECT id, form_name FROM `{$table}` ORDER BY id ASC", ARRAY_A );
+	$forms = array();
+	if ( is_array( $rows ) ) {
+		foreach ( $rows as $row ) {
+			$forms[ (int) ( $row['id'] ?? 0 ) ] = (string) ( $row['form_name'] ?? '' );
+		}
+	}
+	return $forms;
+}
+
+function cffdr10_form_field_names( int $form_id ): array {
+	global $wpdb;
+	$table = $wpdb->prefix . 'cp_calculated_fields_form_settings';
+	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
+		return array();
+	}
+	$structure = (string) $wpdb->get_var( $wpdb->prepare( "SELECT form_structure FROM `{$table}` WHERE id = %d", $form_id ) );
+	$decoded   = json_decode( $structure, true );
+	if ( ! is_array( $decoded ) ) {
+		$maybe   = @unserialize( $structure );
+		$decoded = is_array( $maybe ) ? $maybe : array();
+	}
+	$raw_fields = array();
+	if ( isset( $decoded[0] ) && is_array( $decoded[0] ) ) {
+		$raw_fields = $decoded[0];
+	} elseif ( isset( $decoded['fields'] ) && is_array( $decoded['fields'] ) ) {
+		$raw_fields = $decoded['fields'];
+	}
+	$names = array();
+	foreach ( $raw_fields as $field ) {
+		if ( is_array( $field ) && ! empty( $field['name'] ) ) {
+			$names[] = (string) $field['name'];
+		}
+	}
+	$names = array_values( array_unique( $names ) );
+	usort( $names, 'strnatcmp' );
+	return $names;
+}
+
+function cffdr10_all_form_counts(): array {
+	global $wpdb;
+	$counts = array();
+	$table  = cffdr10_posts_table();
+	if ( null === $table ) {
+		return $counts;
+	}
+	$rows = $wpdb->get_results( "SELECT formid, COUNT(*) AS n FROM `{$table}` GROUP BY formid", ARRAY_A );
+	if ( is_array( $rows ) ) {
+		foreach ( $rows as $row ) {
+			$counts[ (int) ( $row['formid'] ?? 0 ) ] = (int) ( $row['n'] ?? 0 );
+		}
+	}
+	return $counts;
+}
+
+function cffdr10_copy_records( int $source_id, int $target_id ) {
 	global $wpdb;
 	$table = cffdr10_posts_table();
 	if ( null === $table ) {
 		return new WP_Error( 'cffdr10_no_table', 'Calculated Fields Form submissions table not found.' );
 	}
-	if ( get_option( 'cffdr10_copied_to_16' ) ) {
-		return new WP_Error( 'cffdr10_already_copied', 'Form 10 records have already been copied to Form 16.' );
+	if ( $source_id === $target_id ) {
+		return new WP_Error( 'cffdr10_same_form', 'Source and target forms must be different.' );
 	}
 
-	$counts = cffdr10_form_counts();
-	if ( $counts[16] > 0 ) {
-		return new WP_Error( 'cffdr10_target_not_empty', 'Form 16 already has ' . $counts[16] . ' entries. Delete them in Form 16 first, then copy.' );
-	}
-	if ( $counts[10] < 1 ) {
-		return new WP_Error( 'cffdr10_no_source', 'Form 10 has no entries to copy.' );
+	$forms = cffdr10_forms_list();
+	if ( ! isset( $forms[ $source_id ] ) || ! isset( $forms[ $target_id ] ) ) {
+		return new WP_Error( 'cffdr10_no_form', 'Source or target form not found.' );
 	}
 
-	$rows = $wpdb->get_results( "SELECT * FROM `{$table}` WHERE formid = 10 ORDER BY id ASC", ARRAY_A );
+	$source_fields = cffdr10_form_field_names( $source_id );
+	$target_fields = cffdr10_form_field_names( $target_id );
+	$missing_in_target = array_values( array_diff( $source_fields, $target_fields ) );
+	$missing_in_source = array_values( array_diff( $target_fields, $source_fields ) );
+	if ( ! empty( $missing_in_target ) || ! empty( $missing_in_source ) ) {
+		$details = array();
+		if ( ! empty( $missing_in_target ) ) {
+			$details[] = 'fields only in source: ' . implode( ', ', $missing_in_target );
+		}
+		if ( ! empty( $missing_in_source ) ) {
+			$details[] = 'fields only in target: ' . implode( ', ', $missing_in_source );
+		}
+		return new WP_Error( 'cffdr10_fields_differ', 'Forms have different fields (' . implode( '; ', $details ) . '). Duplicate the source form first so the target has identical fields.' );
+	}
+
+	$pair_key = $source_id . '-' . $target_id;
+	$pairs    = (array) get_option( 'cffdr10_copied_pairs', array() );
+	if ( isset( $pairs[ $pair_key ] ) || ( 10 === $source_id && 16 === $target_id && get_option( 'cffdr10_copied_to_16' ) ) ) {
+		return new WP_Error( 'cffdr10_already_copied', 'Records from Form ' . $source_id . ' have already been copied to Form ' . $target_id . '.' );
+	}
+
+	$counts = cffdr10_all_form_counts();
+	if ( (int) ( $counts[ $target_id ] ?? 0 ) > 0 ) {
+		return new WP_Error( 'cffdr10_target_not_empty', 'Target Form ' . $target_id . ' already has ' . (int) $counts[ $target_id ] . ' entries. Delete them there first, then copy.' );
+	}
+	if ( (int) ( $counts[ $source_id ] ?? 0 ) < 1 ) {
+		return new WP_Error( 'cffdr10_no_source', 'Source Form ' . $source_id . ' has no entries to copy.' );
+	}
+
+	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM `{$table}` WHERE formid = %d ORDER BY id ASC", $source_id ), ARRAY_A );
 	if ( ! is_array( $rows ) || empty( $rows ) ) {
-		return new WP_Error( 'cffdr10_no_source', 'Form 10 has no entries to copy.' );
+		return new WP_Error( 'cffdr10_no_source', 'Source Form ' . $source_id . ' has no entries to copy.' );
 	}
 
-	$backup_name = 'form10-backup-before-copy-to-16-' . wp_date( 'Ymd-His' ) . '.json';
+	$backup_name = 'form' . $source_id . '-backup-before-copy-to-' . $target_id . '-' . wp_date( 'Ymd-His' ) . '.json';
 	@file_put_contents( cffcr_base_dir() . '/' . $backup_name, wp_json_encode( $rows ) );
 
 	$copied = 0;
@@ -5258,7 +5345,7 @@ function cffdr10_copy_records_to_16() {
 		$inserted = $wpdb->insert(
 			$table,
 			array(
-				'formid'      => 16,
+				'formid'      => $target_id,
 				'time'        => $row['time'] ?? null,
 				'ipaddr'      => $row['ipaddr'] ?? '',
 				'notifyto'    => $row['notifyto'] ?? '',
@@ -5287,13 +5374,23 @@ function cffdr10_copy_records_to_16() {
 		return new WP_Error( 'cffdr10_copy_failed', 'No records were copied. Backup saved as ' . $backup_name );
 	}
 
-	update_option( 'cffdr10_copied_to_16', array( 'count' => $copied, 'time' => current_time( 'mysql' ) ), false );
+	$pairs[ $pair_key ] = array( 'count' => $copied, 'time' => current_time( 'mysql' ) );
+	update_option( 'cffdr10_copied_pairs', $pairs, false );
+	if ( 10 === $source_id && 16 === $target_id ) {
+		update_option( 'cffdr10_copied_to_16', array( 'count' => $copied, 'time' => current_time( 'mysql' ) ), false );
+	}
 
 	return array(
 		'copied' => $copied,
 		'backup' => $backup_name,
-		'counts' => cffdr10_form_counts(),
+		'source' => $source_id,
+		'target' => $target_id,
+		'counts' => cffdr10_all_form_counts(),
 	);
+}
+
+function cffdr10_copy_records_to_16() {
+	return cffdr10_copy_records( 10, 16 );
 }
 
 add_action(
@@ -5304,17 +5401,36 @@ add_action(
 		}
 		check_admin_referer( 'cffdr10_copy16' );
 
-		$result = cffdr10_copy_records_to_16();
-		if ( is_wp_error( $result ) ) {
-			$notice = array(
-				'type'    => 'error',
-				'message' => 'Copy not done: ' . $result->get_error_message(),
-			);
+		$source_id = isset( $_POST['cffdr10_source'] ) ? (int) $_POST['cffdr10_source'] : 10;
+		$target_id = isset( $_POST['cffdr10_target'] ) ? (int) $_POST['cffdr10_target'] : 16;
+		$op        = isset( $_POST['cffdr10_op'] ) ? sanitize_text_field( wp_unslash( $_POST['cffdr10_op'] ) ) : '';
+
+		if ( 'backup' === $op ) {
+			$result = cffdr10_generate_backup( $source_id );
+			if ( is_wp_error( $result ) ) {
+				$notice = array(
+					'type'    => 'error',
+					'message' => 'Backup not generated: ' . $result->get_error_message(),
+				);
+			} else {
+				$notice = array(
+					'type'    => 'success',
+					'message' => 'Backup generated: ' . (int) $result['count'] . ' records from Form ' . (int) $result['source'] . ' saved as ' . $result['backup'] . '.',
+				);
+			}
 		} else {
-			$notice = array(
-				'type'    => 'success',
-				'message' => 'Copied ' . (int) $result['copied'] . ' records from Form 10 to Form 16. Backup saved on the server as ' . $result['backup'] . '.',
-			);
+			$result = cffdr10_copy_records( $source_id, $target_id );
+			if ( is_wp_error( $result ) ) {
+				$notice = array(
+					'type'    => 'error',
+					'message' => 'Copy not done: ' . $result->get_error_message(),
+				);
+			} else {
+				$notice = array(
+					'type'    => 'success',
+					'message' => 'Copied ' . (int) $result['copied'] . ' records from Form ' . (int) $result['source'] . ' to Form ' . (int) $result['target'] . '. Backup saved on the server as ' . $result['backup'] . '.',
+				);
+			}
 		}
 
 		set_transient( 'cffdr10_notice_' . get_current_user_id(), $notice, 120 );
@@ -5445,6 +5561,83 @@ add_action(
 	}
 );
 
+function cffdr10_generate_backup( int $source_id ) {
+	global $wpdb;
+	$table = cffdr10_posts_table();
+	if ( null === $table ) {
+		return new WP_Error( 'cffdr10_no_table', 'Calculated Fields Form submissions table not found.' );
+	}
+	$forms = cffdr10_forms_list();
+	if ( ! isset( $forms[ $source_id ] ) ) {
+		return new WP_Error( 'cffdr10_no_form', 'Source form not found.' );
+	}
+	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM `{$table}` WHERE formid = %d ORDER BY id ASC", $source_id ), ARRAY_A );
+	if ( ! is_array( $rows ) || empty( $rows ) ) {
+		return new WP_Error( 'cffdr10_no_source', 'Form ' . $source_id . ' has no entries to back up.' );
+	}
+	$backup_name = 'form' . $source_id . '-backup-' . wp_date( 'Ymd-His' ) . '.json';
+	if ( false === @file_put_contents( cffcr_base_dir() . '/' . $backup_name, wp_json_encode( $rows ) ) ) {
+		return new WP_Error( 'cffdr10_backup_failed', 'Backup file could not be written.' );
+	}
+	return array(
+		'backup' => $backup_name,
+		'count'  => count( $rows ),
+		'source' => $source_id,
+	);
+}
+
+function cffdr10_backup_files(): array {
+	$dir   = cffcr_base_dir();
+	$paths = glob( $dir . '/form*-backup-*.json' );
+	if ( ! is_array( $paths ) ) {
+		return array();
+	}
+	usort(
+		$paths,
+		static function ( $a, $b ) {
+			return ( filemtime( $b ) ?: 0 ) <=> ( filemtime( $a ) ?: 0 );
+		}
+	);
+	return array_map( 'basename', $paths );
+}
+
+function cffdr10_backup_download_url( string $name ): string {
+	return add_query_arg(
+		array(
+			'action'   => 'cffdr10_backup_download',
+			'file'     => $name,
+			'_wpnonce' => wp_create_nonce( 'cffdr10_backup_download' ),
+		),
+		admin_url( 'admin-post.php' )
+	);
+}
+
+add_action(
+	'admin_post_cffdr10_backup_download',
+	static function () {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'You do not have permission to do that.' );
+		}
+		check_admin_referer( 'cffdr10_backup_download' );
+
+		$name = sanitize_file_name( wp_unslash( $_GET['file'] ?? '' ) );
+		if ( ! preg_match( '/^form\d+-backup-(?:before-copy-to-\d+-)?\d{8}-\d{6}\.json$/', $name ) ) {
+			wp_die( 'Unknown backup file.', 'Archive', array( 'response' => 404 ) );
+		}
+		$path = cffcr_base_dir() . '/' . $name;
+		if ( ! is_file( $path ) ) {
+			wp_die( 'Backup file not found.', 'Archive', array( 'response' => 404 ) );
+		}
+		cffcr_send_file(
+			array(
+				'path' => $path,
+				'mime' => 'application/json',
+			),
+			false
+		);
+	}
+);
+
 function cffdr10_render_copy_box(): void {
 	$counts  = cffdr10_form_counts();
 	$copied  = (array) get_option( 'cffdr10_copied_to_16', array() );
@@ -5452,23 +5645,37 @@ function cffdr10_render_copy_box(): void {
 	<div id="cffdr10-copy-box" class="postbox" style="display:none;margin-top:20px;">
 		<h3 class="hndle" id="cffdr10-archive-heading" style="padding:8px 12px;border-bottom:1px solid #ccd0d4;margin:0;font-size:14px;">Archive</h3>
 		<div class="inside" style="padding:12px;">
-			<p>Calculated Fields Form 10 (Awards Drinks Booking Form) entries: <strong><?php echo (int) $counts[10]; ?></strong> &middot; Form 16 (Cloned: Awards Drinks Booking Form) entries: <strong><?php echo (int) $counts[16]; ?></strong></p>
+			<?php
+			$cffdr10_forms  = cffdr10_forms_list();
+			$cffdr10_counts = cffdr10_all_form_counts();
+			$cffdr10_backups = cffdr10_backup_files();
+			?>
+			<script type="application/json" id="cffdr10-counts-data"><?php echo wp_json_encode( $cffdr10_counts ); ?></script>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('Use the selected source and target forms? A backup of the source records is saved first. Copying cannot be repeated for the same pair.');">
+				<input type="hidden" name="action" value="cffdr10_copy16">
+				<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
+				<p><label>From form: <select id="cffdr10-source" name="cffdr10_source">
+					<?php foreach ( $cffdr10_forms as $cffdr10_form_id => $cffdr10_form_name ) : ?>
+						<option value="<?php echo (int) $cffdr10_form_id; ?>"<?php selected( 10 === (int) $cffdr10_form_id ); ?>><?php echo (int) $cffdr10_form_id; ?> - <?php echo esc_html( $cffdr10_form_name ); ?></option>
+					<?php endforeach; ?>
+				</select></label> <span id="cffdr10-source-count">(<?php echo (int) ( $cffdr10_counts[10] ?? 0 ); ?> entries)</span></p>
+				<p><label>To form: <select id="cffdr10-target" name="cffdr10_target">
+					<?php foreach ( $cffdr10_forms as $cffdr10_form_id => $cffdr10_form_name ) : ?>
+						<option value="<?php echo (int) $cffdr10_form_id; ?>"<?php selected( 16 === (int) $cffdr10_form_id ); ?>><?php echo (int) $cffdr10_form_id; ?> - <?php echo esc_html( $cffdr10_form_name ); ?></option>
+					<?php endforeach; ?>
+				</select></label> <span id="cffdr10-target-count">(<?php echo (int) ( $cffdr10_counts[16] ?? 0 ); ?> entries)</span></p>
+				<p style="color:#646970;">Duplicate a form in the list above first, then copy its records here to the new form ID. The target form must have identical fields and no entries yet. A backup of the source records is saved on the server before copying. Copying runs once per source-to-target pair.</p>
+				<p style="margin:0;"><button type="submit" name="cffdr10_op" value="backup" class="button">Generate Backup</button> <button type="submit" name="cffdr10_op" value="copy" class="button button-primary">Copy records to target form</button></p>
+			</form>
+			<?php if ( ! empty( $cffdr10_backups ) ) : ?>
+				<p style="color:#646970;">Backups on server: <?php foreach ( array_slice( $cffdr10_backups, 0, 5 ) as $cffdr10_backup_name ) : ?><a href="<?php echo esc_url( cffdr10_backup_download_url( $cffdr10_backup_name ) ); ?>"><?php echo esc_html( $cffdr10_backup_name ); ?></a> &middot; <?php endforeach; ?></p>
+			<?php endif; ?>
 			<?php $cffdr10_repair = (array) get_option( 'cffdr10_pdf_repair_summary', array() ); ?>
 			<?php if ( ! empty( $cffdr10_repair ) ) : ?>
 				<p style="color:#646970;">PDF links repaired &mdash; template rows copied: <?php echo (int) ( $cffdr10_repair['pdf_config_copied'] ?? 0 ); ?> &middot; PDF files copied: <?php echo (int) ( $cffdr10_repair['files_copied'] ?? 0 ); ?> &middot; already present: <?php echo (int) ( $cffdr10_repair['files_present'] ?? 0 ); ?> &middot; originals not on server: <?php echo (int) ( $cffdr10_repair['files_missing'] ?? 0 ); ?></p>
 			<?php endif; ?>
-			<p style="color:#646970;">Form 16 is a clone of Form 10 with identical fields, so its records copy field-for-field. A backup of the Form 10 records is saved on the server before copying. This runs once only.</p>
-			<?php if ( ! empty( $copied ) ) : ?>
-				<p style="margin:0;"><strong>Already copied:</strong> <?php echo (int) ( $copied['count'] ?? 0 ); ?> records on <?php echo esc_html( (string) ( $copied['time'] ?? '' ) ); ?>.</p>
-			<?php elseif ( $counts[16] > 0 ) : ?>
-				<p style="margin:0;"><strong>Form 16 already has entries.</strong> Delete them in Form 16 first, then copy.</p>
-			<?php else : ?>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('Copy all Form 10 records into Form 16? A backup will be saved first. This cannot be repeated.');">
-					<input type="hidden" name="action" value="cffdr10_copy16">
-					<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
-					<p style="margin:0;"><button type="submit" class="button button-primary">Copy Form 10 records to Form 16</button></p>
-				</form>
-			<?php endif; ?>
+
+
 		</div>
 	</div>
 	<?php
@@ -5555,6 +5762,25 @@ add_action(
 				if (movedRow.parentNode) {
 					movedRow.parentNode.removeChild(movedRow);
 				}
+			}
+			var countsEl = document.getElementById('cffdr10-counts-data');
+			if (countsEl) {
+				try {
+					var countsData = JSON.parse(countsEl.textContent || '{}');
+					var updCounts = function () {
+						var s = document.getElementById('cffdr10-source');
+						var t = document.getElementById('cffdr10-target');
+						var sc = document.getElementById('cffdr10-source-count');
+						var tc = document.getElementById('cffdr10-target-count');
+						if (s && sc) { sc.textContent = '(' + (countsData[s.value] || 0) + ' entries)'; }
+						if (t && tc) { tc.textContent = '(' + (countsData[t.value] || 0) + ' entries)'; }
+					};
+					var sSel = document.getElementById('cffdr10-source');
+					var tSel = document.getElementById('cffdr10-target');
+					if (sSel) { sSel.addEventListener('change', updCounts); }
+					if (tSel) { tSel.addEventListener('change', updCounts); }
+					updCounts();
+				} catch (e) {}
 			}
 			var archiveHeading = document.getElementById('cffdr10-archive-heading');
 			if (archiveHeading) {
