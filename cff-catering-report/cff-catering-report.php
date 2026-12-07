@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.540
+ * Version:           2.4.541
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.540' );
+define( 'CFFCR_VERSION', '2.4.541' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5313,80 +5313,88 @@ add_action(
 	}
 );
 
+/* One-time repair so Form 16 entries call through to their PDFs like
+ * Form 10 entries do: copy the PDF template config to Form 16 if it is
+ * missing, and copy each entry PDF (md5(entry_id).pdf) to the filename
+ * for its new Form 16 entry ID where the original file exists. */
+function cffdr10_repair_pdfs(): array {
+	global $wpdb;
+	$summary = array(
+		'pdf_config_copied' => 0,
+		'files_copied'      => 0,
+		'files_present'     => 0,
+		'files_missing'     => 0,
+	);
+
+	$pdf_table = $wpdb->prefix . 'cp_calculated_fields_form_pdf';
+	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $pdf_table ) ) === $pdf_table ) {
+		$existing16 = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$pdf_table}` WHERE formid = 16" );
+		if ( $existing16 < 1 ) {
+			$pdf_rows = $wpdb->get_results( "SELECT * FROM `{$pdf_table}` WHERE formid = 10", ARRAY_A );
+			if ( is_array( $pdf_rows ) ) {
+				foreach ( $pdf_rows as $pdf_row ) {
+					unset( $pdf_row['id'] );
+					$pdf_row['formid'] = 16;
+					if ( $wpdb->insert( $pdf_table, $pdf_row ) ) {
+						$summary['pdf_config_copied']++;
+					}
+				}
+			}
+		}
+	}
+
+	$posts = cffdr10_posts_table();
+	if ( null !== $posts ) {
+		$old_rows = $wpdb->get_results( "SELECT id, time, ipaddr, notifyto, data, paypal_post, paid FROM `{$posts}` WHERE formid = 10 ORDER BY id ASC", ARRAY_A );
+		$new_rows = $wpdb->get_results( "SELECT id, time, ipaddr, notifyto, data, paypal_post, paid FROM `{$posts}` WHERE formid = 16 ORDER BY id ASC", ARRAY_A );
+		if ( is_array( $old_rows ) && is_array( $new_rows ) ) {
+			$old_by_key = array();
+			foreach ( $old_rows as $old_row ) {
+				$key              = md5( implode( "\x1f", array( (string) ( $old_row['time'] ?? '' ), (string) ( $old_row['ipaddr'] ?? '' ), (string) ( $old_row['notifyto'] ?? '' ), (string) ( $old_row['data'] ?? '' ), (string) ( $old_row['paypal_post'] ?? '' ), (string) ( $old_row['paid'] ?? '' ) ) ) );
+				$old_by_key[ $key ][] = (int) $old_row['id'];
+			}
+
+			$uploads = wp_upload_dir();
+			$dir     = trailingslashit( $uploads['basedir'] ) . 'cff';
+			foreach ( $new_rows as $new_row ) {
+				$key = md5( implode( "\x1f", array( (string) ( $new_row['time'] ?? '' ), (string) ( $new_row['ipaddr'] ?? '' ), (string) ( $new_row['notifyto'] ?? '' ), (string) ( $new_row['data'] ?? '' ), (string) ( $new_row['paypal_post'] ?? '' ), (string) ( $new_row['paid'] ?? '' ) ) ) );
+				if ( empty( $old_by_key[ $key ] ) ) {
+					continue;
+				}
+				$old_id = (int) array_shift( $old_by_key[ $key ] );
+				$src    = $dir . '/' . md5( (string) $old_id ) . '.pdf';
+				$dst    = $dir . '/' . md5( (string) ( $new_row['id'] ?? 0 ) ) . '.pdf';
+				if ( file_exists( $dst ) ) {
+					$summary['files_present']++;
+				} elseif ( file_exists( $src ) ) {
+					wp_mkdir_p( $dir );
+					if ( @copy( $src, $dst ) ) {
+						$summary['files_copied']++;
+					} else {
+						$summary['files_missing']++;
+					}
+				} else {
+					$summary['files_missing']++;
+				}
+			}
+		}
+	}
+
+	return $summary;
+}
+
 add_action(
-	'rest_api_init',
+	'admin_init',
 	static function () {
-		register_rest_route(
-			'cffcr/v1',
-			'/diag-cff-pdf',
-			array(
-				'methods'             => 'GET',
-				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
-				'callback'            => static function () {
-					global $wpdb;
-					$uploads   = wp_upload_dir();
-					$base      = trailingslashit( $uploads['basedir'] );
-					$dirs      = array();
-					$exists    = array();
-					$table     = cffdr10_posts_table();
-					$first_ids = array();
-					if ( $table ) {
-						$first_ids = array_map( 'intval', (array) $wpdb->get_col( "SELECT id FROM `{$table}` WHERE formid = 10 ORDER BY id ASC LIMIT 5" ) );
-					}
-					foreach ( array( 'cff', 'calculated-fields-form', 'cp-calculated-fields-form' ) as $sub ) {
-						$dir      = $base . $sub;
-						$listing  = array();
-						$file_count = 0;
-						if ( is_dir( $dir ) ) {
-							$names = scandir( $dir );
-							if ( is_array( $names ) ) {
-								foreach ( $names as $name ) {
-									if ( '.' === $name || '..' === $name ) {
-										continue;
-									}
-									$file_count++;
-									if ( count( $listing ) < 15 ) {
-										$listing[] = $name;
-									}
-								}
-							}
-						}
-						$dirs[ $sub ] = array( 'exists' => is_dir( $dir ), 'count' => $file_count, 'sample' => $listing );
-						foreach ( $first_ids as $fid ) {
-							$exists[ $sub . '/' . $fid ] = file_exists( $dir . '/' . md5( (string) $fid ) . '.pdf' );
-						}
-					}
-					$found = array();
-					if ( ! empty( $first_ids ) && is_dir( $base ) ) {
-						$target = md5( (string) $first_ids[0] ) . '.pdf';
-						$it     = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $base, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::SELF_FIRST );
-						$depth  = $it->getDepth();
-						foreach ( $it as $file_info ) {
-							if ( $file_info->isFile() && $file_info->getFilename() === $target ) {
-								$found[] = $file_info->getPathname();
-								if ( count( $found ) >= 5 ) {
-									break;
-								}
-							}
-							if ( $it->getDepth() > 3 ) {
-								break;
-							}
-						}
-					}
-					return new WP_REST_Response(
-						array(
-							'basedir'   => $uploads['basedir'] ?? '',
-							'dirs'      => $dirs,
-							'exists'    => $exists,
-							'first_ids' => $first_ids,
-							'found'     => $found,
-							'counts'    => cffdr10_form_counts(),
-						),
-						200
-					);
-				},
-			)
-		);
+		if ( get_option( 'cffdr10_pdf_repaired_v541' ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$summary = cffdr10_repair_pdfs();
+		update_option( 'cffdr10_pdf_repair_summary', $summary, false );
+		update_option( 'cffdr10_pdf_repaired_v541', 1, false );
 	}
 );
 
@@ -5398,6 +5406,10 @@ function cffdr10_render_copy_box(): void {
 		<h3 class="hndle" id="cffdr10-archive-heading" style="padding:8px 12px;border-bottom:1px solid #ccd0d4;margin:0;font-size:14px;">Archive</h3>
 		<div class="inside" style="padding:12px;">
 			<p>Calculated Fields Form 10 (Awards Drinks Booking Form) entries: <strong><?php echo (int) $counts[10]; ?></strong> &middot; Form 16 (Cloned: Awards Drinks Booking Form) entries: <strong><?php echo (int) $counts[16]; ?></strong></p>
+			<?php $cffdr10_repair = (array) get_option( 'cffdr10_pdf_repair_summary', array() ); ?>
+			<?php if ( ! empty( $cffdr10_repair ) ) : ?>
+				<p style="color:#646970;">PDF links repaired &mdash; template rows copied: <?php echo (int) ( $cffdr10_repair['pdf_config_copied'] ?? 0 ); ?> &middot; PDF files copied: <?php echo (int) ( $cffdr10_repair['files_copied'] ?? 0 ); ?> &middot; already present: <?php echo (int) ( $cffdr10_repair['files_present'] ?? 0 ); ?> &middot; originals not on server: <?php echo (int) ( $cffdr10_repair['files_missing'] ?? 0 ); ?></p>
+			<?php endif; ?>
 			<p style="color:#646970;">Form 16 is a clone of Form 10 with identical fields, so its records copy field-for-field. A backup of the Form 10 records is saved on the server before copying. This runs once only.</p>
 			<?php if ( ! empty( $copied ) ) : ?>
 				<p style="margin:0;"><strong>Already copied:</strong> <?php echo (int) ( $copied['count'] ?? 0 ); ?> records on <?php echo esc_html( (string) ( $copied['time'] ?? '' ) ); ?>.</p>

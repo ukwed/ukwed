@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.541 — 2026-12-07
+
+- Diagnostic removed. One-time PDF repair for the Form 10 → 16 copy: copies the CFF PDF template config to Form 16 if missing (so its Message List calls through PDF links like Form 10) and copies each per-entry PDF (`md5(old_id).pdf` → `md5(new_id).pdf` in uploads/cff) matched by identical submission rows. Results are shown in the Archive box (“PDF links repaired …”). Note the diagnostic found no uploads/cff folder/files on the server, so originals may report as not on server. Plugin bumped to 2.4.541.
+
 ## v2.4.540 — 2026-12-07
 
 - Temporary read-only diagnostic (`cffcr/v1/diag-cff-pdf`) to locate Calculated Fields Form per-entry PDF files on the server (their links are `md5(entry_id).pdf` under uploads) ahead of linking Form 16 copies through to them. To be removed once the PDF copy lands. Plugin bumped to 2.4.540.
