@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.562
+ * Version:           2.4.563
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.562' );
+define( 'CFFCR_VERSION', '2.4.563' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5756,7 +5756,7 @@ function cffdr10_render_copy_box(): void {
 						<input type="hidden" name="action" value="cffdr10_copy16">
 						<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
 						<input type="hidden" name="cffdr10_op" value="fullid">
-						<p style="margin:0 0 8px;"><label>Form to copy from: <select id="cffdr10-source-backup" name="cffdr10_source">
+						<p style="margin:14px 0 8px;"><label>Form to copy from: <select id="cffdr10-source-backup" name="cffdr10_source">
 							<?php foreach ( $cffdr10_forms as $cffdr10_form_id => $cffdr10_form_name ) : ?>
 								<option value="<?php echo (int) $cffdr10_form_id; ?>"<?php selected( 10 === (int) $cffdr10_form_id ); ?>><?php echo (int) $cffdr10_form_id; ?> - <?php echo esc_html( $cffdr10_form_name ); ?></option>
 							<?php endforeach; ?>
@@ -5764,7 +5764,7 @@ function cffdr10_render_copy_box(): void {
 						<button type="submit" class="button button-primary" style="margin-right:8px;">Generate Full ID Backup</button></p>
 					</form>
 				</div>
-				<div style="flex:0 1 260px;border:1px solid #ccd0d4;background:#f6f7f7;padding:10px;margin:12px;">
+				<div style="flex:0 1 260px;border:1px solid #ccd0d4;background:#f6f7f7;padding:10px;margin:12px 12px 24px;">
 					<p style="margin:0 0 8px;"><strong>Backups</strong></p>
 					<?php if ( ! empty( $cffdr10_backups ) ) : ?>
 						<?php foreach ( array_slice( $cffdr10_backups, 0, 8 ) as $cffdr10_backup_name ) : ?>
