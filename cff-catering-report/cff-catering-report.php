@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.557
+ * Version:           2.4.558
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.557' );
+define( 'CFFCR_VERSION', '2.4.558' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5735,6 +5735,12 @@ function cffdr10_render_copy_box(): void {
 	?>
 	<div id="cffdr10-copy-box" class="postbox" style="display:none;margin-top:20px;">
 		<h3 class="hndle" id="cffdr10-archive-heading" style="padding:8px 12px;border-bottom:1px solid #ccd0d4;margin:0;font-size:14px;">Archive</h3>
+		<div id="cffdr10-confirm-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center;">
+			<div style="background:#fff;padding:20px;border:1px solid #ccd0d4;max-width:360px;text-align:center;">
+				<p style="margin:0 0 16px;font-size:14px;">Are you sure?</p>
+				<button type="button" id="cffdr10-confirm-yes" class="button button-primary" style="margin-right:8px;">Yes</button><button type="button" id="cffdr10-confirm-no" class="button">No</button>
+			</div>
+		</div>
 						<div class="inside" style="padding:12px;">
 			<?php
 			$cffdr10_forms   = cffdr10_forms_list();
@@ -5746,7 +5752,7 @@ function cffdr10_render_copy_box(): void {
 				<div style="flex:1 1 320px;min-width:0;">
 					<p style="margin:0 0 8px;"><strong>Generate Full ID Backup</strong></p>
 					<p style="color:#646970;margin:0 0 8px;">Duplicates the selected form with a new ID including copies of all records (and PDFs) automatically.</p>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return cffdr10ConfirmFullId(this);">
 						<input type="hidden" name="action" value="cffdr10_copy16">
 						<?php wp_nonce_field( 'cffdr10_copy16' ); ?>
 						<input type="hidden" name="cffdr10_op" value="fullid">
@@ -5800,7 +5806,19 @@ add_action(
 		cffdr10_render_copy_box();
 		?>
 		<script>
+		window.cffdr10ConfirmFullId = function (form) {
+			var modal = document.getElementById('cffdr10-confirm-modal');
+			if (!modal) { return confirm('Are you sure?'); }
+			window.cffdr10PendingForm = form;
+			modal.style.display = 'flex';
+			return false;
+		};
 		document.addEventListener('DOMContentLoaded', function () {
+			var confirmModal = document.getElementById('cffdr10-confirm-modal');
+			var confirmYes = document.getElementById('cffdr10-confirm-yes');
+			var confirmNo = document.getElementById('cffdr10-confirm-no');
+			if (confirmYes) { confirmYes.addEventListener('click', function () { if (confirmModal) { confirmModal.style.display = 'none'; } if (window.cffdr10PendingForm) { window.cffdr10PendingForm.submit(); } }); }
+			if (confirmNo) { confirmNo.addEventListener('click', function () { if (confirmModal) { confirmModal.style.display = 'none'; } window.cffdr10PendingForm = null; }); }
 			var box = document.getElementById('cffdr10-copy-box');
 			if (box) {
 				var target = null;
