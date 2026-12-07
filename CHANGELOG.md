@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.525 — 2026-12-07
+
+- Fixed the Calculated Fields Form menu move (did not take effect in v2.4.524): the menu-order filter now identifies the two items precisely by their dashboard titles (“Calculated Fields Form…” and “Contact” allowing for its count badge), with slug fallbacks and explicit exclusion of this plugin’s own report slugs (including Winner Graphics), then places Calculated Fields Form immediately above Contact. Plugin bumped to 2.4.525.
+
 ## v2.4.524 — 2026-12-07
 
 - Dashboard menu order: Calculated Fields Form (Platinum) now sits higher, immediately above Contact (Contact Form 7), instead of just before Catering Report. The Forms menu remains just before Catering Report. Plugin bumped to 2.4.524.

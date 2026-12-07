@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.524
+ * Version:           2.4.525
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.524' );
+define( 'CFFCR_VERSION', '2.4.525' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5055,21 +5055,42 @@ add_filter(
 		}
 
 		// Move CFF menu to just above Contact, and Forms menu to just before Catering Report.
-		$cff_slug = null;
-		foreach ( $order as $s ) {
-			if ( is_string( $s ) && ( false !== stripos( $s, 'cff' ) || false !== stripos( $s, 'calculat' ) ) && false === stripos( $s, 'cff-catering' ) && false === stripos( $s, 'cff-drinks' ) && false === stripos( $s, 'cff-tickets' ) && false === stripos( $s, 'cff-sponsorship' ) && false === stripos( $s, 'cff-award' ) ) {
-				$cff_slug = $s;
-				break;
+		$cff_slug     = null;
+		$contact_slug = null;
+		if ( isset( $GLOBALS['menu'] ) && is_array( $GLOBALS['menu'] ) ) {
+			foreach ( $GLOBALS['menu'] as $menu_item ) {
+				if ( ! is_array( $menu_item ) ) {
+					continue;
+				}
+				$menu_slug  = $menu_item[2] ?? '';
+				$menu_title = trim( preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( (string) ( $menu_item[0] ?? '' ) ), ENT_QUOTES, 'UTF-8' ) ) );
+				if ( ! is_string( $menu_slug ) || '' === $menu_slug ) {
+					continue;
+				}
+				if ( null === $cff_slug && false !== stripos( $menu_title, 'Calculated Fields Form' ) ) {
+					$cff_slug = $menu_slug;
+				}
+				if ( null === $contact_slug && ( false !== stripos( $menu_slug, 'wpcf7' ) || false !== stripos( $menu_slug, 'contact-form-7' ) || preg_match( '/^Contact(?:\s+\d+)?$/i', $menu_title ) ) ) {
+					$contact_slug = $menu_slug;
+				}
 			}
 		}
-		$contact_slug = in_array( 'wpcf7', $order, true ) ? 'wpcf7' : null;
-		if ( ! $contact_slug && isset( $GLOBALS['menu'] ) && is_array( $GLOBALS['menu'] ) ) {
-			foreach ( $GLOBALS['menu'] as $menu_item ) {
-				$menu_slug  = is_array( $menu_item ) ? ( $menu_item[2] ?? '' ) : '';
-				$menu_title = is_array( $menu_item ) ? trim( html_entity_decode( wp_strip_all_tags( (string) ( $menu_item[0] ?? '' ) ), ENT_QUOTES, 'UTF-8' ) ) : '';
-				if ( is_string( $menu_slug ) && '' !== $menu_slug && 'Contact' === $menu_title ) {
-					$contact_slug = $menu_slug;
+		if ( null === $contact_slug ) {
+			foreach ( $order as $s ) {
+				if ( is_string( $s ) && ( false !== stripos( $s, 'wpcf7' ) || false !== stripos( $s, 'contact-form-7' ) ) ) {
+					$contact_slug = $s;
 					break;
+				}
+			}
+		}
+		if ( null === $cff_slug ) {
+			$own_slugs = array( CFFCR_SLUG, CFFDR_SLUG, CFFTCK_SLUG, CFFSP_SLUG, CFFAC_SLUG, 'cff-winner-graphics', 'winner-graphics' );
+			foreach ( array( 'calculatedfields', 'calculated-fields', 'calculated_fields', 'cff' ) as $needle ) {
+				foreach ( $order as $s ) {
+					if ( is_string( $s ) && false !== stripos( $s, $needle ) && ! in_array( $s, $own_slugs, true ) && false === stripos( $s, 'cff-catering' ) && false === stripos( $s, 'cff-drinks' ) && false === stripos( $s, 'cff-tickets' ) && false === stripos( $s, 'cff-sponsorship' ) && false === stripos( $s, 'cff-award' ) && false === stripos( $s, 'winner-graphics' ) ) {
+						$cff_slug = $s;
+						break 2;
+					}
 				}
 			}
 		}
