@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.531
+ * Version:           2.4.532
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.531' );
+define( 'CFFCR_VERSION', '2.4.532' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5913,6 +5913,137 @@ add_action(
 
 		wp_safe_redirect( admin_url( 'admin.php?page=cff-archive-id-10' ) );
 		exit;
+	}
+);
+
+add_action(
+	'rest_api_init',
+	static function () {
+		register_rest_route(
+			'cffcr/v1',
+			'/diag-cff-copy',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
+				'callback'            => static function () {
+					global $wpdb;
+					$tables = $wpdb->get_col( $wpdb->prepare( "SHOW TABLES LIKE %s", $wpdb->esc_like( $wpdb->prefix . 'cp_calculated' ) . '%' ) );
+					if ( ! is_array( $tables ) ) {
+						$tables = array();
+					}
+
+					$schemas = array();
+					foreach ( $tables as $table ) {
+						$cols = $wpdb->get_results( "DESCRIBE `{$table}`", ARRAY_A );
+						$schemas[ $table ] = is_array( $cols ) ? array_map(
+							static function ( $col ) {
+								return ( $col['Field'] ?? '' ) . ' ' . ( $col['Type'] ?? '' );
+							},
+							$cols
+						) : array();
+					}
+
+					$forms_table = null;
+					foreach ( $tables as $table ) {
+						if ( false !== stripos( $table, 'forms' ) && false === stripos( $table, 'revision' ) && false === stripos( $table, 'settings' ) && false === stripos( $table, 'discount' ) ) {
+							$forms_table = $table;
+							break;
+						}
+					}
+					if ( defined( 'CP_CALCULATEDFIELDSF_FORMS_TABLE' ) ) {
+						$candidate = $wpdb->prefix . CP_CALCULATEDFIELDSF_FORMS_TABLE;
+						if ( in_array( $candidate, $tables, true ) ) {
+							$forms_table = $candidate;
+						}
+					}
+
+					$forms = array();
+					if ( $forms_table ) {
+						$rows = $wpdb->get_results( "SELECT * FROM `{$forms_table}` WHERE id IN (10,16)", ARRAY_A );
+						if ( is_array( $rows ) ) {
+							foreach ( $rows as $row ) {
+								$structure = (string) ( $row['form_structure'] ?? '' );
+								$decoded   = json_decode( $structure, true );
+								if ( ! is_array( $decoded ) ) {
+									$maybe = @unserialize( $structure );
+									$decoded = is_array( $maybe ) ? $maybe : array();
+								}
+								$fields_list = array();
+								$raw_fields  = array();
+								if ( isset( $decoded[0] ) && is_array( $decoded[0] ) ) {
+									$raw_fields = $decoded[0];
+								} elseif ( isset( $decoded['fields'] ) && is_array( $decoded['fields'] ) ) {
+									$raw_fields = $decoded['fields'];
+								}
+								foreach ( $raw_fields as $field ) {
+									if ( ! is_array( $field ) ) {
+										continue;
+									}
+									$picked = array();
+									foreach ( $field as $k => $v ) {
+										if ( is_scalar( $v ) && preg_match( '/name|title|label/i', (string) $k ) ) {
+											$picked[ $k ] = (string) $v;
+										}
+									}
+									if ( ! empty( $picked ) ) {
+										$fields_list[] = $picked;
+									}
+								}
+								$forms[ (int) ( $row['id'] ?? 0 ) ] = array(
+									'form_name' => (string) ( $row['form_name'] ?? '' ),
+									'columns'   => array_keys( $row ),
+									'fields'    => $fields_list,
+								);
+							}
+						}
+					}
+
+					$counts = array();
+					foreach ( $tables as $table ) {
+						if ( false === stripos( $table, 'submission' ) && false === stripos( $table, 'message' ) && false === stripos( $table, 'posts' ) ) {
+							continue;
+						}
+						$cols = array_map(
+							static function ( $c ) {
+								return $c['Field'] ?? '';
+							},
+							$schemas[ $table ] ?? array()
+						);
+						$col_sql = array();
+						foreach ( explode( ' ', (string) ( $schemas[ $table ][0] ?? '' ) ) as $part ) {
+							if ( '' !== $part ) {
+								$col_sql[] = $part;
+								break;
+							}
+						}
+						$form_col = '';
+						foreach ( $cols as $col_name ) {
+							if ( preg_match( '/form.?id|fid/i', (string) $col_name ) ) {
+								$form_col = (string) $col_name;
+								break;
+							}
+						}
+						$entry = array( 'columns' => $cols );
+						if ( '' !== $form_col ) {
+							$entry['count10'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$table}` WHERE `{$form_col}` = %d", 10 ) );
+							$entry['count16'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$table}` WHERE `{$form_col}` = %d", 16 ) );
+						}
+						$counts[ $table ] = $entry;
+					}
+
+					return new WP_REST_Response(
+						array(
+							'tables'      => $tables,
+							'schemas'     => $schemas,
+							'forms_table' => $forms_table,
+							'forms'       => $forms,
+							'counts'      => $counts,
+						),
+						200
+					);
+				},
+			)
+		);
 	}
 );
 

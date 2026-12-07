@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.532 — 2026-12-07
+
+- Temporary read-only diagnostic REST endpoint (`cffcr/v1/diag-cff-copy`, manage_options) to inspect Calculated Fields Form tables/schemas and Forms 10/16 structures ahead of a one-time record copy. To be removed once the copy tool lands. Plugin bumped to 2.4.532.
+
 ## v2.4.531 — 2026-12-07
 
 - Archive ID 10 “as displayed” HTML is now a **working copy** of the CFF Message List: Search/From/To/Paid Only/Username filtering, select-all checkboxes, Show all entry details toggle (plus per-entry expand via the ID), Export to CSV of the filtered rows, and working Change to PAID/UNPAID, Edit (Raw) dialog, Send Mails (mailto) and Delete (with confirmation) — all within the archived page copy. Previous ID 10 saves are cleared once on upload (working files and `YYYY-` archive copies removed by a one-time guarded cleanup). Plugin bumped to 2.4.531.
