@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.600 — 2026-12-08
+
+- The “Sum” field is now hidden in backend entry details on Forms 10/16 — excluded from the clean populated set and stripped from natively rendered/duplicate detail lines (alongside Unused Field/Hidden/Auxiliary). Plugin bumped to 2.4.600.
+
 ## v2.4.599 — 2026-12-08
 
 - Reversed the duplicate handling on Forms 10/16 as requested: the clean first set is kept and the second native set (Unused Field … Hidden … Auxiliary, including its duplicate-colon lines) is deleted wherever CFF inserts it — same cell or a following detail row — preserving trailing Form Page/PDF lines. A MutationObserver plus periodic watcher remove it whenever it arrives. Plugin bumped to 2.4.599.
