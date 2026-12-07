@@ -778,6 +778,7 @@ function cffsc_render_page(): void {
 					<h3 style="margin:<?php echo $archive_first ? '0' : '18px'; ?> 0 6px;font-size:13px;"><?php echo esc_html( $archive_year ); ?> Archive Information</h3>
 					<?php $archive_first = false; ?>
 					<p style="color:#646970;">Frozen copies of the files above, saved in the archive folder. They are not updated by future refreshes.</p>
+					<p style="margin:0 0 12px;color:#646970;">Archive folder on this server: <code><?php echo esc_html( cffsc_archive_dir() ); ?></code></p>
 					<table class="widefat striped" style="margin-top:8px;">
 						<tbody>
 						<?php foreach ( $archive_files as $archive_key => $archive_file ) : ?>

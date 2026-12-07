@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.520
+ * Version:           2.4.521
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.520' );
+define( 'CFFCR_VERSION', '2.4.521' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -3558,6 +3558,7 @@ function cffcr_render_page(): void {
 					<h3 style="margin:<?php echo $archive_first ? '0' : '18px'; ?> 0 6px;font-size:13px;"><?php echo esc_html( $archive_year ); ?> Archive Information</h3>
 					<?php $archive_first = false; ?>
 					<p class="cffcr-muted">Frozen copies of the files above, saved in the archive folder. They are not updated by future refreshes.</p>
+					<p class="cffcr-muted" style="margin:0 0 12px;">Archive folder on this server: <code><?php echo esc_html( cffcr_archive_dir() ); ?></code></p>
 					<p class="cffcr-muted"><strong>Old table-plan shortcode:</strong> <code>[cff-table-plan archive="<?php echo esc_html( $archive_year ); ?>"]</code></p>
 					<table class="widefat striped cffcr-files" style="margin-top:8px;">
 						<tbody>
@@ -5350,6 +5351,7 @@ function cffdr_render_page(): void {
 					<h3 style="margin:<?php echo $archive_first ? '0' : '18px'; ?> 0 6px;font-size:13px;"><?php echo esc_html( $archive_year ); ?> Archive Information</h3>
 					<?php $archive_first = false; ?>
 					<p class="cffcr-muted">Frozen copies of the files above, saved in the archive folder. They are not updated by future refreshes.</p>
+					<p class="cffcr-muted" style="margin:0 0 12px;">Archive folder on this server: <code><?php echo esc_html( cffdr_archive_dir() ); ?></code></p>
 					<table class="widefat striped cffcr-files" style="margin-top:8px;">
 						<tbody>
 						<?php foreach ( $archive_files as $archive_key => $archive_file ) : ?>

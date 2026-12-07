@@ -1204,6 +1204,7 @@ function cfftr_render_page(): void {
 					<h3 style="margin:<?php echo $archive_first ? '0' : '18px'; ?> 0 6px;font-size:13px;"><?php echo esc_html( $archive_year ); ?> Archive Information</h3>
 					<?php $archive_first = false; ?>
 					<p class="cffcr-muted">Frozen copies of the files above, saved in the archive folder. They are not updated by future refreshes.</p>
+					<p class="cffcr-muted" style="margin:0 0 12px;">Archive folder on this server: <code><?php echo esc_html( cfftr_archive_dir() ); ?></code></p>
 					<table class="widefat striped cffcr-files" style="margin-top:8px;">
 						<tbody>
 						<?php foreach ( $archive_files as $archive_key => $archive_file ) : ?>

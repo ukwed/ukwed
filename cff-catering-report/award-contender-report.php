@@ -26,7 +26,7 @@ if ( ! defined( 'CFFAC_ICON' ) ) {
 	define( 'CFFAC_ICON', 'dashicons-awards' );
 }
 if ( ! defined( 'CFFAC_VERSION' ) ) {
-	define( 'CFFAC_VERSION', '1.3.76' );
+	define( 'CFFAC_VERSION', '1.3.77' );
 }
 
 /* -------------------------------------------------------------------------
@@ -1534,6 +1534,7 @@ function cffac_render_page(): void {
 					<h3 style="margin:<?php echo $archive_first ? '0' : '18px'; ?> 0 6px;font-size:13px;"><?php echo esc_html( $archive_year ); ?> Archive Information</h3>
 					<?php $archive_first = false; ?>
 					<p style="color:#646970;">Frozen copies of the files above, saved in the archive folder. They are not updated by future refreshes.</p>
+					<p style="margin:0 0 12px;color:#646970;">Archive folder on this server: <code><?php echo esc_html( cffac_archive_dir() ); ?></code></p>
 					<table class="widefat striped">
 						<tbody>
 						<?php foreach ( $archive_files as $archive_key => $archive_file ) : ?>
