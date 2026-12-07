@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.565 — 2026-12-07
+
+- Screen order on the Calculated Fields forms-list screen fixed to: Form List / Items List at the top, then the Archive box, then the New Form box below it (the New Form box is moved below the Archive box when it would otherwise appear above it). Plugin bumped to 2.4.565.
+
 ## v2.4.564 — 2026-12-07
 
 - Placement on the Calculated Fields forms-list screen: the Archive box is now inserted immediately before the New Form box, so the New Form box sits below the Archive box. Plugin bumped to 2.4.564.
