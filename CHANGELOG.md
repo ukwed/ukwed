@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.520 — 2026-12-07
+
+- Sponsors + More Archive box: the “Archive folder on this server: …” line moved from the top of the box to directly below the “Frozen copies of the files above…” sentence. Plugin bumped to 2.4.520.
+
 ## v2.4.519 — 2026-12-06
 
 - Sponsors + More now shows the exact server archive folder (“Archive folder on this server: …”) at the top of the Archive box, and the `cffsp/v1/status` endpoint returns `base_dir`/`archive_dir`, so the full FTP path can be found without inspecting `wp_options`. Plugin bumped to 2.4.519.
