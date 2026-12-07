@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.604 — 2026-12-08
+
+- Backend Forms 10/16 details: each `fieldname20` (Beverage Options) selection now explicitly shows its quantity — trailing “(2)” becomes “(Quantity: 2)” — on its own line, in both populated and split native details. Plugin bumped to 2.4.604.
+
 ## v2.4.603 — 2026-12-08
 
 - `.cff-event-data-details` is now only hidden on forms whose title (“This message list is from: …”) contains “Drinks Booking Form” — Forms 10/16 and any future drinks-booking copies by title, regardless of ID. Other forms are untouched. Plugin bumped to 2.4.603.

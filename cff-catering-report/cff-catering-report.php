@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.603
+ * Version:           2.4.604
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.603' );
+define( 'CFFCR_VERSION', '2.4.604' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6165,7 +6165,7 @@ add_action(
 									if (idx20 > 0) { frag20.appendChild(document.createTextNode(text20.slice(0, idx20))); }
 									values20.forEach(function (v20, vi20) {
 										if (vi20 > 0) { frag20.appendChild(document.createElement('br')); }
-										frag20.appendChild(document.createTextNode(v20));
+										frag20.appendChild(document.createTextNode(String(v20).replace(/\s*\((\d+)\)\s*$/, ' (Quantity: $1)')));
 									});
 									var after20 = idx20 + pat20.length;
 									if (after20 < text20.length) { frag20.appendChild(document.createTextNode(text20.slice(after20))); }
@@ -6191,15 +6191,16 @@ add_action(
 										var vstrong = document.createElement('strong');
 										vstrong.textContent = (label.slice(-1) === ':' ? label : label + ':');
 										vline.appendChild(vstrong);
-										vline.appendChild(document.createTextNode(' ' + String(v20)));
+										vline.appendChild(document.createTextNode(' ' + String(v20).replace(/\s*\((\d+)\)\s*$/, ' (Quantity: $1)')));
 									} else {
-										vline.appendChild(document.createTextNode(String(v20)));
+										vline.appendChild(document.createTextNode(String(v20).replace(/\s*\((\d+)\)\s*$/, ' (Quantity: $1)')));
 									}
 									wrapEl.appendChild(vline);
 								});
 								return;
 							}
 							var val = Array.isArray(d.value) ? d.value.join(', ') : String(d.value == null ? '' : d.value);
+							if ((calId === 10 || calId === 16) && d.name === 'fieldname20') { val = val.replace(/\s*\((\d+)\)\s*$/, ' (Quantity: $1)'); }
 							var line = document.createElement('div');
 							var strongEl = document.createElement('strong');
 							strongEl.textContent = (label.slice(-1) === ':' ? label : label + ':');
@@ -6345,6 +6346,7 @@ add_action(
 					if ((calId === 10 || calId === 16) && /^Unused Field:/i.test(n)) { return true; }
 					if ((calId === 10 || calId === 16) && /^Sum:/i.test(n)) { return true; }
 					if (cleanLines[n]) { return true; }
+					if (cleanLines[n.replace(/\s*\((\d+)\)\s*$/, ' (Quantity: $1)')]) { return true; }
 					var ci = n.indexOf(':');
 					if (ci > 0 && cleanLabels[n.slice(0, ci).trim().toLowerCase()]) { return true; }
 					return false;
