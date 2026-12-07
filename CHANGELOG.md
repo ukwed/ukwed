@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.535 — 2026-12-07
+
+- Removed the Archive ID 10 submenu page and all of its coding (raw/displayed export generation, archive snapshots, downloads and handlers). A one-time cleanup deletes its working files and archived copies from the server on first admin load after upload. The separate Copy records to Form 16 box on the Calculated Fields forms-list screen is retained (its backup now saves to the base folder). Plugin bumped to 2.4.535.
+
 ## v2.4.534 — 2026-12-07
 
 - Moved the “Copy records to Form 16” box from the Archive ID 10 page to the Calculated Fields Form forms-list screen, directly below the Form List box (injected after the list table/box on that page only, with the copy result notice shown there; the handler now returns to that screen). Plugin bumped to 2.4.534.
