@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.541
+ * Version:           2.4.542
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.541' );
+define( 'CFFCR_VERSION', '2.4.542' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5395,6 +5395,87 @@ add_action(
 		$summary = cffdr10_repair_pdfs();
 		update_option( 'cffdr10_pdf_repair_summary', $summary, false );
 		update_option( 'cffdr10_pdf_repaired_v541', 1, false );
+	}
+);
+
+add_action(
+	'rest_api_init',
+	static function () {
+		register_rest_route(
+			'cffcr/v1',
+			'/diag-cff-pdf2',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
+				'callback'            => static function () {
+					global $wpdb;
+					$uploads = wp_upload_dir();
+					$base    = trailingslashit( $uploads['basedir'] );
+
+					$pdf_table = $wpdb->prefix . 'cp_calculated_fields_form_pdf';
+					$pdf_rows  = array();
+					if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $pdf_table ) ) === $pdf_table ) {
+						$pdf_rows = $wpdb->get_results( "SELECT id, formid, active, title, email, protect_file, LENGTH(data) AS data_len, LENGTH(settings) AS settings_len FROM `{$pdf_table}` WHERE formid IN (10,16)", ARRAY_A );
+					}
+
+					$htaccess = '';
+					$ht_file  = $base . 'calculated-fields-form/.htaccess';
+					if ( is_file( $ht_file ) ) {
+						$htaccess = substr( (string) file_get_contents( $ht_file ), 0, 1500 );
+					}
+
+					$targets = array( md5( '162' ) . '.pdf', md5( '163' ) . '.pdf', md5( '176' ) . '.pdf' );
+					$found   = array();
+					if ( is_dir( $base ) ) {
+						$filter = new RecursiveCallbackFilterIterator(
+							new RecursiveDirectoryIterator( $base, FilesystemIterator::SKIP_DOTS ),
+							static function ( $current ) {
+								return true;
+							}
+						);
+						$it = new RecursiveIteratorIterator( $filter, RecursiveIteratorIterator::SELF_FIRST );
+						$it->setMaxDepth( 4 );
+						foreach ( $it as $file_info ) {
+							if ( $file_info->isFile() && in_array( $file_info->getFilename(), $targets, true ) ) {
+								$found[] = $file_info->getPathname();
+							}
+						}
+					}
+
+					$data_keys = array();
+					$posts     = cffdr10_posts_table();
+					if ( null !== $posts ) {
+						foreach ( array( 163, 176 ) as $sid ) {
+							$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, formid, data FROM `{$posts}` WHERE id = %d", $sid ), ARRAY_A );
+							if ( is_array( $row ) ) {
+								$raw     = (string) ( $row['data'] ?? '' );
+								$decoded = json_decode( $raw, true );
+								if ( ! is_array( $decoded ) ) {
+									$maybe   = @unserialize( $raw );
+									$decoded = is_array( $maybe ) ? $maybe : array();
+								}
+								$data_keys[ $sid ] = array(
+									'formid' => (int) ( $row['formid'] ?? 0 ),
+									'keys'   => array_keys( $decoded ),
+								);
+							}
+						}
+					}
+
+					return new WP_REST_Response(
+						array(
+							'pdf_rows'  => $pdf_rows,
+							'htaccess'  => $htaccess,
+							'found'     => $found,
+							'data_keys' => $data_keys,
+							'counts'    => cffdr10_form_counts(),
+							'repair'    => get_option( 'cffdr10_pdf_repair_summary', array() ),
+						),
+						200
+					);
+				},
+			)
+		);
 	}
 );
 
