@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.594
+ * Version:           2.4.595
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.594' );
+define( 'CFFCR_VERSION', '2.4.595' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6133,6 +6133,7 @@ add_action(
 						entry.details.forEach(function (d) {
 							var label = String(d.label || d.name || '').replace(/<[^>]*>/g, '').trim();
 							if (/^Hidden$/i.test(label) || /^Auxiliary$/i.test(label)) { return; }
+							if ((calId === 10 || calId === 16) && /^Unused Field$/i.test(label)) { return; }
 							var val = Array.isArray(d.value) ? d.value.join(', ') : String(d.value == null ? '' : d.value);
 							var line = document.createElement('div');
 							line.textContent = (label.slice(-1) === ':' ? label + ' ' + val : label + ': ' + val);
@@ -6150,12 +6151,15 @@ add_action(
 
 			// Hide Hidden/Auxiliary detail lines wherever they are rendered.
 			function removeHiddenAuxLines() {
+				var hideUnused = (calId === 10 || calId === 16);
 				document.querySelectorAll('table td').forEach(function (td) {
-					if (td.innerHTML.indexOf('Hidden:') === -1 && td.innerHTML.indexOf('Auxiliary:') === -1) { return; }
+					if (td.innerHTML.indexOf('Hidden:') === -1 && td.innerHTML.indexOf('Auxiliary:') === -1 && td.innerHTML.indexOf('Unused Field:') === -1) { return; }
 					var parts = td.innerHTML.split(/<br\s*\/?>/i);
 					var kept = parts.filter(function (seg) {
 						var t = seg.replace(/<[^>]*>/g, '').trim();
-						return !(/^Hidden:/i.test(t) || /^Auxiliary:/i.test(t));
+						if (/^Hidden:/i.test(t) || /^Auxiliary:/i.test(t)) { return false; }
+						if (hideUnused && /^Unused Field:/i.test(t)) { return false; }
+						return true;
 					});
 					if (kept.length !== parts.length) { td.innerHTML = kept.join('<br>'); }
 				});

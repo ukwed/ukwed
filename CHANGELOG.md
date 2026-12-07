@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.595 — 2026-12-08
+
+- Entry details on Forms 10 and 16 no longer display the “Unused Field” line in the backend. Plugin bumped to 2.4.595.
+
 ## v2.4.594 — 2026-12-08
 
 - Payment Info / Registered User / Status hiding extended to Forms 9 and 10 entry lists as well as the archived forms. Plugin bumped to 2.4.594.
