@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.574
+ * Version:           2.4.575
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.574' );
+define( 'CFFCR_VERSION', '2.4.575' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5841,11 +5841,9 @@ add_action(
 			if ( null !== $cffdr10_posts ) {
 				global $wpdb;
 				$cffdr10_passes = array(
-					"SELECT c.id AS copy_id, MIN(o.id) AS source_id FROM `{$cffdr10_posts}` c JOIN `{$cffdr10_posts}` o ON o.time = c.time AND o.ipaddr = c.ipaddr AND o.notifyto = c.notifyto AND o.data = c.data AND o.paypal_post = c.paypal_post AND o.paid = c.paid WHERE c.formid = %d GROUP BY c.id",
-					"SELECT c.id AS copy_id, MIN(o.id) AS source_id FROM `{$cffdr10_posts}` c JOIN `{$cffdr10_posts}` o ON o.time = c.time AND o.ipaddr = c.ipaddr AND o.notifyto = c.notifyto WHERE c.formid = %d AND o.formid <> c.formid GROUP BY c.id",
-					"SELECT c.id AS copy_id, MIN(o.id) AS source_id FROM `{$cffdr10_posts}` c JOIN `{$cffdr10_posts}` o ON o.time = c.time AND o.ipaddr = c.ipaddr WHERE c.formid = %d AND o.formid <> c.formid GROUP BY c.id",
+					"SELECT c.id AS copy_id, MIN(o.id) AS source_id FROM `{$cffdr10_posts}` c JOIN `{$cffdr10_posts}` o ON o.time = c.time AND o.ipaddr = c.ipaddr WHERE c.formid = %d GROUP BY c.id",
 					"SELECT c.id AS copy_id, MIN(o.id) AS source_id FROM `{$cffdr10_posts}` c JOIN `{$cffdr10_posts}` o ON o.time = c.time AND o.data = c.data WHERE c.formid = %d AND o.formid <> c.formid GROUP BY c.id",
-					"SELECT c.id AS copy_id, MIN(o.id) AS source_id FROM `{$cffdr10_posts}` c JOIN `{$cffdr10_posts}` o ON o.time = c.time WHERE c.formid = %d AND o.formid <> c.formid GROUP BY c.id",
+					"SELECT c.id AS copy_id, MIN(o.id) AS source_id FROM `{$cffdr10_posts}` c JOIN `{$cffdr10_posts}` o ON o.time = c.time AND o.ipaddr = c.ipaddr AND o.notifyto = c.notifyto AND o.data = c.data AND o.paypal_post = c.paypal_post AND o.paid = c.paid WHERE c.formid = %d GROUP BY c.id",
 				);
 				foreach ( $cffdr10_passes as $cffdr10_pass_sql ) {
 					$cffdr10_map_rows = $wpdb->get_results( $wpdb->prepare( $cffdr10_pass_sql, $cffdr10_cal_id ), ARRAY_A );
@@ -6096,6 +6094,7 @@ add_action(
 						var firstLabel = String(entry.details[0].label || entry.details[0].name || '').replace(/<[^>]*>/g, '').trim();
 						if (firstLabel && detailCell.textContent.indexOf(firstLabel) !== -1) { return; }
 						var wrapEl = document.createElement('div');
+						wrapEl.setAttribute('data-cffdr10-fill', '1');
 						entry.details.forEach(function (d) {
 							var label = String(d.label || d.name || '').replace(/<[^>]*>/g, '').trim();
 							if (/^Hidden$/i.test(label) || /^Auxiliary$/i.test(label)) { return; }
@@ -6104,18 +6103,29 @@ add_action(
 							line.textContent = (label.slice(-1) === ':' ? label + ' ' + val : label + ': ' + val);
 							wrapEl.appendChild(line);
 						});
-						detailCell.insertBefore(wrapEl, detailCell.firstChild);
+						setTimeout(function () {
+							if (firstLabel && detailCell.textContent.indexOf(firstLabel) !== -1) { return; }
+							if (detailCell.querySelector('[data-cffdr10-fill]')) { return; }
+							detailCell.insertBefore(wrapEl, detailCell.firstChild);
+							removeHiddenAuxLines();
+						}, 900);
 					});
 				}).catch(function () {});
 			} catch (e) {}
 
 			// Hide Hidden/Auxiliary detail lines wherever they are rendered.
-			document.querySelectorAll('table p, table div, table li').forEach(function (el) {
-				var t = (el.textContent || '').trim();
-				if (/^Hidden:/i.test(t) || /^Auxiliary:/i.test(t)) {
-					if (el.remove) { el.remove(); } else if (el.parentNode) { el.parentNode.removeChild(el); }
-				}
-			});
+			function removeHiddenAuxLines() {
+				document.querySelectorAll('table td').forEach(function (td) {
+					if (td.innerHTML.indexOf('Hidden:') === -1 && td.innerHTML.indexOf('Auxiliary:') === -1) { return; }
+					var parts = td.innerHTML.split(/<br\s*\/?>/i);
+					var kept = parts.filter(function (seg) {
+						var t = seg.replace(/<[^>]*>/g, '').trim();
+						return !(/^Hidden:/i.test(t) || /^Auxiliary:/i.test(t));
+					});
+					if (kept.length !== parts.length) { td.innerHTML = kept.join('<br>'); }
+				});
+			}
+			removeHiddenAuxLines();
 
 			// Reliable entry-detail toggles (CFF's own toggle JS fails on some browsers).
 			function detailRowFor(tr) {

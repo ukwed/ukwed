@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.575 — 2026-12-07
+
+- Invoice No matching fixed for the first Form 16 record: time+IP matching across all forms is now the primary pass (earliest matching entry wins), so a copied record whose data/paid status changed no longer self-matches and blocks the fallback. Detail fill now re-checks after a short delay to avoid duplicating CFF’s own rendered details, and Hidden/Auxiliary lines are stripped from native detail cells too. Plugin bumped to 2.4.575.
+
 ## v2.4.574 — 2026-12-07
 
 - Invoice No matching hardened further with time+data and time-only fallback passes (different form), so the first Form 16 record traces back to its Form 10 original even when content/IP details differ slightly. Plugin bumped to 2.4.574.
