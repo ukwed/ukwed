@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.550
+ * Version:           2.4.551
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.550' );
+define( 'CFFCR_VERSION', '2.4.551' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5729,89 +5729,6 @@ function cffdr10_generate_full_id_backup( int $source_id ) {
 	);
 }
 
-add_action(
-	'rest_api_init',
-	static function () {
-		register_rest_route(
-			'cffcr/v1',
-			'/diag-cff-pdf3',
-			array(
-				'methods'             => 'GET',
-				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
-				'callback'            => static function () {
-					global $wpdb;
-					$settings = $wpdb->prefix . 'cp_calculated_fields_form_settings';
-					$structs  = array();
-					foreach ( array( 10, 16 ) as $fid ) {
-						$raw      = (string) $wpdb->get_var( $wpdb->prepare( "SELECT form_structure FROM `{$settings}` WHERE id = %d", $fid ) );
-						$decoded  = json_decode( $raw, true );
-						$structs[ $fid ] = array(
-							'len'     => strlen( $raw ),
-							'decoded' => is_array( $decoded ) ? ( isset( $decoded[0] ) && is_array( $decoded[0] ) ? $decoded[0] : $decoded ) : null,
-						);
-					}
-					$diffs = array();
-					$f10   = is_array( $structs[10]['decoded'] ?? null ) ? $structs[10]['decoded'] : array();
-					$f16   = is_array( $structs[16]['decoded'] ?? null ) ? $structs[16]['decoded'] : array();
-					$max   = max( count( $f10 ), count( $f16 ) );
-					for ( $i = 0; $i < $max; $i++ ) {
-						$a = $f10[ $i ] ?? null;
-						$b = $f16[ $i ] ?? null;
-						if ( $a !== $b ) {
-							$keys = array();
-							if ( is_array( $a ) && is_array( $b ) ) {
-								foreach ( array_unique( array_merge( array_keys( $a ), array_keys( $b ) ) ) as $k ) {
-									if ( ( $a[ $k ] ?? null ) !== ( $b[ $k ] ?? null ) ) {
-										$keys[] = (string) $k;
-									}
-								}
-							}
-							$diffs[] = array(
-								'index' => $i,
-								'keys'  => $keys,
-								'name10' => is_array( $a ) ? (string) ( $a['name'] ?? '' ) : '',
-								'name16' => is_array( $b ) ? (string) ( $b['name'] ?? '' ) : '',
-							);
-						}
-						if ( count( $diffs ) >= 25 ) {
-							break;
-						}
-					}
-					$data_info = array();
-					$posts     = cffdr10_posts_table();
-					if ( null !== $posts ) {
-						foreach ( array( 163, 176 ) as $sid ) {
-							$raw = (string) $wpdb->get_var( $wpdb->prepare( "SELECT data FROM `{$posts}` WHERE id = %d", $sid ) );
-							preg_match_all( '/fieldname\d+/', $raw, $mm );
-							$jsond = json_decode( $raw, true );
-							$und   = @unserialize( $raw, array( 'allowed_classes' => false ) );
-							$data_info[ $sid ] = array(
-								'len'         => strlen( $raw ),
-								'first_char'  => substr( $raw, 0, 1 ),
-								'json_type'   => gettype( $jsond ),
-								'unser_type'  => gettype( $und ),
-								'unser_keys'  => is_array( $und ) ? array_keys( $und ) : array(),
-								'fieldtokens' => array_values( array_unique( $mm[0] ?? array() ) ),
-							);
-						}
-					}
-					return new WP_REST_Response(
-						array(
-							'len10' => $structs[10]['len'] ?? 0,
-							'len16' => $structs[16]['len'] ?? 0,
-							'count10' => count( $f10 ),
-							'count16' => count( $f16 ),
-							'diffs' => $diffs,
-							'data'  => $data_info,
-						),
-						200
-					);
-				},
-			)
-		);
-	}
-);
-
 function cffdr10_render_copy_box(): void {
 	$counts  = cffdr10_form_counts();
 	$copied  = (array) get_option( 'cffdr10_copied_to_16', array() );
@@ -5877,99 +5794,148 @@ add_action(
 		<script>
 		document.addEventListener('DOMContentLoaded', function () {
 			var box = document.getElementById('cffdr10-copy-box');
-			if (!box) { return; }
-			var target = null;
-			var tables = document.querySelectorAll('table');
-			for (var i = 0; i < tables.length; i++) {
-				if (tables[i].textContent.indexOf('Awards Drinks Booking Form') !== -1) { target = tables[i]; break; }
-			}
-			if (target) {
-				var holder = target.closest('.postbox') || target.parentElement;
-				if (holder && holder.id !== 'wpbody-content' && holder !== document.body) {
-					holder.insertAdjacentElement('afterend', box);
+			if (box) {
+				var target = null;
+				var tables = document.querySelectorAll('table');
+				for (var i = 0; i < tables.length; i++) {
+					if (tables[i].textContent.indexOf('Awards Drinks Booking Form') !== -1) { target = tables[i]; break; }
+				}
+				if (target) {
+					var holder = target.closest('.postbox') || target.parentElement;
+					if (holder && holder.id !== 'wpbody-content' && holder !== document.body) {
+						holder.insertAdjacentElement('afterend', box);
+					} else {
+						target.insertAdjacentElement('afterend', box);
+					}
 				} else {
-					target.insertAdjacentElement('afterend', box);
+					var content = document.getElementById('wpbody-content') || document.body;
+					content.appendChild(box);
 				}
-			} else {
-				var content = document.getElementById('wpbody-content') || document.body;
-				content.appendChild(box);
-			}
-			var movedRow = null;
-			var allRows = document.querySelectorAll('table tr');
-			for (var r = 0; r < allRows.length; r++) {
-				var rowText = allRows[r].textContent || '';
-				if (rowText.indexOf('Cloned: Awards Drinks Booking Form') === -1) { continue; }
-				var rowCells = allRows[r].querySelectorAll('td');
-				var has16 = false;
-				for (var c = 0; c < rowCells.length; c++) {
-					if (rowCells[c].textContent.trim() === '16') { has16 = true; break; }
+				var movedRow = null;
+				var allRows = document.querySelectorAll('table tr');
+				for (var r = 0; r < allRows.length; r++) {
+					var rowText = allRows[r].textContent || '';
+					if (rowText.indexOf('Cloned: Awards Drinks Booking Form') === -1) { continue; }
+					var rowCells = allRows[r].querySelectorAll('td');
+					var has16 = false;
+					for (var c = 0; c < rowCells.length; c++) {
+						if (rowCells[c].textContent.trim() === '16') { has16 = true; break; }
+					}
+					if (has16) { movedRow = allRows[r]; break; }
 				}
-				if (has16) { movedRow = allRows[r]; break; }
-			}
-			if (movedRow) {
-				var clone = movedRow.cloneNode(true);
-				var origInputs = movedRow.querySelectorAll('input');
-				var cloneInputs = clone.querySelectorAll('input');
-				for (var k = 0; k < origInputs.length && k < cloneInputs.length; k++) {
-					cloneInputs[k].checked = origInputs[k].checked;
-				}
-				var wrap = document.createElement('div');
-				wrap.style.cssText = 'margin:0 0 12px;overflow-x:auto;font-size:12px';
-				var miniTable = document.createElement('table');
-				miniTable.className = 'widefat striped';
-				var miniBody = document.createElement('tbody');
-				miniBody.appendChild(clone);
-				miniTable.appendChild(miniBody);
-				wrap.appendChild(miniTable);
-				var inside = box.querySelector('.inside');
-				if (inside) {
-					inside.insertBefore(wrap, inside.firstChild);
-				} else {
-					box.appendChild(wrap);
-				}
-				if (movedRow.parentNode) {
-					movedRow.parentNode.removeChild(movedRow);
-				}
-			}
-			var countsEl = document.getElementById('cffdr10-counts-data');
-			if (countsEl) {
-				try {
-					var countsData = JSON.parse(countsEl.textContent || '{}');
-					var updCounts = function () {
-						var b = document.getElementById('cffdr10-source-backup');
-						var t = document.getElementById('cffdr10-target');
-						var bc = document.getElementById('cffdr10-source-backup-count');
-						var tc = document.getElementById('cffdr10-target-count');
-						var lbl = document.getElementById('cffdr10-copy-from-label');
-						var cc = document.getElementById('cffdr10-copy-from-count');
-						var hid = document.getElementById('cffdr10-source-copy-hidden');
-						if (b) {
-							if (bc) { bc.textContent = '(' + (countsData[b.value] || 0) + ' entries)'; }
-							if (lbl && b.options[b.selectedIndex]) { lbl.textContent = b.options[b.selectedIndex].text; }
-							if (cc) { cc.textContent = '(' + (countsData[b.value] || 0) + ' entries)'; }
-							if (hid) { hid.value = b.value; }
-						}
-						if (t && tc) { tc.textContent = '(' + (countsData[t.value] || 0) + ' entries)'; }
-					};
-					var bSel = document.getElementById('cffdr10-source-backup');
-					var tSel = document.getElementById('cffdr10-target');
-					if (bSel) { bSel.addEventListener('change', updCounts); }
-					if (tSel) { tSel.addEventListener('change', updCounts); }
-					updCounts();
-				} catch (e) {}
-			}
-			var archiveHeading = document.getElementById('cffdr10-archive-heading');
-			if (archiveHeading) {
-				var headings = document.querySelectorAll('h1,h2,h3');
-				for (var h = 0; h < headings.length; h++) {
-					var headingText = headings[h].textContent || '';
-					if (headingText.indexOf('Form List') !== -1 || headingText.indexOf('Items List') !== -1) {
-						archiveHeading.style.fontSize = window.getComputedStyle(headings[h]).fontSize;
-						break;
+				if (movedRow) {
+					var clone = movedRow.cloneNode(true);
+					var origInputs = movedRow.querySelectorAll('input');
+					var cloneInputs = clone.querySelectorAll('input');
+					for (var k = 0; k < origInputs.length && k < cloneInputs.length; k++) {
+						cloneInputs[k].checked = origInputs[k].checked;
+					}
+					var wrap = document.createElement('div');
+					wrap.style.cssText = 'margin:0 0 12px;overflow-x:auto;font-size:12px';
+					var miniTable = document.createElement('table');
+					miniTable.className = 'widefat striped';
+					var miniBody = document.createElement('tbody');
+					miniBody.appendChild(clone);
+					miniTable.appendChild(miniBody);
+					wrap.appendChild(miniTable);
+					var inside = box.querySelector('.inside');
+					if (inside) {
+						inside.insertBefore(wrap, inside.firstChild);
+					} else {
+						box.appendChild(wrap);
+					}
+					if (movedRow.parentNode) {
+						movedRow.parentNode.removeChild(movedRow);
 					}
 				}
+				var countsEl = document.getElementById('cffdr10-counts-data');
+				if (countsEl) {
+					try {
+						var countsData = JSON.parse(countsEl.textContent || '{}');
+						var updCounts = function () {
+							var b = document.getElementById('cffdr10-source-backup');
+							var t = document.getElementById('cffdr10-target');
+							var bc = document.getElementById('cffdr10-source-backup-count');
+							var tc = document.getElementById('cffdr10-target-count');
+							var lbl = document.getElementById('cffdr10-copy-from-label');
+							var cc = document.getElementById('cffdr10-copy-from-count');
+							var hid = document.getElementById('cffdr10-source-copy-hidden');
+							if (b) {
+								if (bc) { bc.textContent = '(' + (countsData[b.value] || 0) + ' entries)'; }
+								if (lbl && b.options[b.selectedIndex]) { lbl.textContent = b.options[b.selectedIndex].text; }
+								if (cc) { cc.textContent = '(' + (countsData[b.value] || 0) + ' entries)'; }
+								if (hid) { hid.value = b.value; }
+							}
+							if (t && tc) { tc.textContent = '(' + (countsData[t.value] || 0) + ' entries)'; }
+						};
+						var bSel = document.getElementById('cffdr10-source-backup');
+						var tSel = document.getElementById('cffdr10-target');
+						if (bSel) { bSel.addEventListener('change', updCounts); }
+						if (tSel) { tSel.addEventListener('change', updCounts); }
+						updCounts();
+					} catch (e) {}
+				}
+				var archiveHeading = document.getElementById('cffdr10-archive-heading');
+				if (archiveHeading) {
+					var headings = document.querySelectorAll('h1,h2,h3');
+					for (var h = 0; h < headings.length; h++) {
+						var headingText = headings[h].textContent || '';
+						if (headingText.indexOf('Form List') !== -1 || headingText.indexOf('Items List') !== -1) {
+							archiveHeading.style.fontSize = window.getComputedStyle(headings[h]).fontSize;
+							break;
+						}
+					}
+				}
+				box.style.display = '';
 			}
-			box.style.display = '';
+
+			// Fallback: populate any blank entry detail rows from the entries API.
+			try {
+				var params = new URLSearchParams(window.location.search);
+				var calId = parseInt(params.get('cal') || '0', 10);
+				if (!calId) { return; }
+				var nonce = (window.wpApiSettings && window.wpApiSettings.nonce) || '';
+				function fetchPage(offset) {
+					var url = '/wp-json/wp-abilities/v1/abilities/cff/get-entries/run?input%5Bform_ids%5D=' + calId + '&input%5Blimit%5D=100&input%5Boffset%5D=' + offset;
+					return fetch(url, { credentials: 'same-origin', headers: { 'X-WP-Nonce': nonce } }).then(function (r) { return r.json(); });
+				}
+				var collected = [];
+				function loopPages(offset) {
+					return fetchPage(offset).then(function (list) {
+						if (!Array.isArray(list) || !list.length) { return collected; }
+						collected = collected.concat(list);
+						if (list.length < 100) { return collected; }
+						return loopPages(offset + 100);
+					});
+				}
+				loopPages(0).then(function (entriesData) {
+					var byId = {};
+					entriesData.forEach(function (entry) { byId[String(entry.id)] = entry; });
+					var rows = document.querySelectorAll('table tr');
+					rows.forEach(function (tr) {
+						var cells = tr.querySelectorAll('td');
+						if (cells.length < 3) { return; }
+						var entryId = (cells[1].textContent || '').trim();
+						var entry = byId[entryId];
+						if (!entry || !entry.details || !entry.details.length) { return; }
+						var detailRow = tr.nextElementSibling;
+						if (!detailRow) { return; }
+						var detailCell = detailRow.querySelector('td');
+						if (!detailCell) { return; }
+						var firstLabel = String(entry.details[0].label || entry.details[0].name || '').replace(/<[^>]*>/g, '').trim();
+						if (firstLabel && detailCell.textContent.indexOf(firstLabel) !== -1) { return; }
+						var wrapEl = document.createElement('div');
+						entry.details.forEach(function (d) {
+							var label = String(d.label || d.name || '').replace(/<[^>]*>/g, '').trim();
+							var val = Array.isArray(d.value) ? d.value.join(', ') : String(d.value == null ? '' : d.value);
+							var line = document.createElement('div');
+							line.textContent = (label.slice(-1) === ':' ? label + ' ' + val : label + ': ' + val);
+							wrapEl.appendChild(line);
+						});
+						detailCell.insertBefore(wrapEl, detailCell.firstChild);
+					});
+				}).catch(function () {});
+			} catch (e) {}
 		});
 		</script>
 		<?php

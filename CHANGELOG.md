@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.551 — 2026-12-07
+
+- Fixed blank Form 16 entry details (diagnostic showed Forms 10/16 structures are identical and entry data complete, so this is the Message List’s own detail rendering failing on affected browsers): the plugin now detects blank detail rows on Calculated Fields entry lists and populates them from the entries API (label: value lines), leaving normally-rendered details untouched. Diagnostic removed. Plugin bumped to 2.4.551.
+
 ## v2.4.550 — 2026-12-07
 
 - Temporary read-only diagnostic (`cffcr/v1/diag-cff-pdf3`) comparing Form 10 vs Form 16 structures field-by-field and classifying stored submission data format, following the report that Form 16 entry detail text renders blank on another computer. To be removed once fixed. Plugin bumped to 2.4.550.
