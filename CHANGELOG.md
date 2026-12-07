@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.539 — 2026-12-07
+
+- Archive box heading size now matches the Form List / Items List heading on the Calculated Fields screen (copied from that heading’s computed font size when the page loads). Plugin bumped to 2.4.539.
+
 ## v2.4.538 — 2026-12-07
 
 - On the Calculated Fields forms-list screen, the Form 16 (“Cloned: Awards Drinks Booking Form”) row is now relocated from the Form List into the Archive box below it (its Build/Entries links move with it; the form itself remains in CFF). Plugin bumped to 2.4.538.
