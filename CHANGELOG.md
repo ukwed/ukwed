@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.591 — 2026-12-07
+
+- ID/Invoice No search grey sub-box now sits inline on the Filter / Export to CSV / Reset row at the far right (after Reset, floated/auto-margined to the right edge), matching the supplied screenshot layout. Plugin bumped to 2.4.591.
+
 ## v2.4.590 — 2026-12-07
 
 - ID/Invoice No grey sub-box dropped down into reserved space at the bottom of the filter box, so it no longer covers the Username/Filter controls above it. Plugin bumped to 2.4.590.

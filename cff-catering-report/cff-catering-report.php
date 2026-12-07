@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.590
+ * Version:           2.4.591
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.590' );
+define( 'CFFCR_VERSION', '2.4.591' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -6198,12 +6198,16 @@ add_action(
 					var usernameAnchor = usernameEl ? (usernameEl.closest('form') || usernameEl.parentElement) : null;
 					idSearchBox.className = '';
 					idSearchBox.style.cssText = 'display:inline-flex;align-items:center;gap:6px;border:1px solid #ccd0d4;background:#f6f7f7;padding:8px 10px;';
-					var filterContainer = usernameAnchor ? (usernameAnchor.tagName === 'FORM' ? usernameAnchor : usernameAnchor.closest('form')) : null;
-					if (filterContainer) {
-						if (window.getComputedStyle(filterContainer).position === 'static') { filterContainer.style.position = 'relative'; }
-						filterContainer.style.paddingBottom = ((parseInt(window.getComputedStyle(filterContainer).paddingBottom, 10) || 0) + 52) + 'px';
-						idSearchBox.style.cssText += 'position:absolute;right:12px;bottom:8px;margin:0;';
-						filterContainer.appendChild(idSearchBox);
+					var resetBtn = null;
+					document.querySelectorAll('button, input[type="submit"], input[type="button"], a').forEach(function (btn) {
+						if (resetBtn) { return; }
+						var bt = ((btn.textContent || btn.value || '').trim().toLowerCase());
+						if (bt === 'reset') { resetBtn = btn; }
+					});
+					idSearchBox.className = '';
+					if (resetBtn) {
+						idSearchBox.style.cssText = 'display:inline-flex;align-items:center;gap:6px;float:right;margin:0 0 0 auto;border:1px solid #ccd0d4;background:#f6f7f7;padding:8px 10px;vertical-align:middle;';
+						resetBtn.insertAdjacentElement('afterend', idSearchBox);
 					} else if (usernameAnchor) {
 						idSearchBox.style.cssText = 'display:flex;justify-content:flex-end;align-items:center;gap:6px;margin:8px 0 0;border:1px solid #ccd0d4;background:#f6f7f7;padding:8px 10px;';
 						usernameAnchor.insertAdjacentElement('afterend', idSearchBox);
