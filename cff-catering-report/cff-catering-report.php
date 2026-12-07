@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.604
+ * Version:           2.4.605
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.604' );
+define( 'CFFCR_VERSION', '2.4.605' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5272,6 +5272,102 @@ function cffdr10_form_field_names( int $form_id ): array {
 	return $names;
 }
 
+function cffdr10_parse_field39_value( $data ) {
+	$data = (string) $data;
+	if ( '' === $data ) {
+		return null;
+	}
+	$decoded = @unserialize( $data );
+	if ( is_array( $decoded ) ) {
+		if ( array_key_exists( 'fieldname39', $decoded ) ) {
+			return $decoded['fieldname39'];
+		}
+		foreach ( $decoded as $nested ) {
+			if ( is_array( $nested ) && array_key_exists( 'fieldname39', $nested ) ) {
+				return $nested['fieldname39'];
+			}
+		}
+	}
+	$json = json_decode( $data, true );
+	if ( is_array( $json ) ) {
+		if ( array_key_exists( 'fieldname39', $json ) ) {
+			return $json['fieldname39'];
+		}
+		foreach ( $json as $nested ) {
+			if ( is_array( $nested ) && array_key_exists( 'fieldname39', $nested ) ) {
+				return $nested['fieldname39'];
+			}
+		}
+	}
+	if ( preg_match( '/s:11:"fieldname39";s:\d+:"((?:[^"\\\\]|\\\\.)*)";/', $data, $m ) ) {
+		return stripcslashes( $m[1] );
+	}
+	if ( preg_match( '/"fieldname39"\s*:\s*"((?:[^"\\\\]|\\\\.)*)"/', $data, $m ) ) {
+		return stripcslashes( $m[1] );
+	}
+	if ( preg_match( '/(?:^|[\n;])\s*fieldname39\s*[=:]\s*([^\n;\r]*)/', $data, $m ) ) {
+		return trim( $m[1] );
+	}
+	return null;
+}
+
+function cffdr10_form10_field39_data(): array {
+	$result = array(
+		'label'  => 'fieldname39',
+		'values' => array(),
+	);
+	global $wpdb;
+	$table = cffdr10_posts_table();
+	if ( null === $table ) {
+		return $result;
+	}
+	$settings = $wpdb->prefix . 'cp_calculated_fields_form_settings';
+	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $settings ) ) === $settings ) {
+		$structure = (string) $wpdb->get_var( $wpdb->prepare( "SELECT form_structure FROM `{$settings}` WHERE id = %d", 10 ) );
+		$decoded   = json_decode( $structure, true );
+		if ( ! is_array( $decoded ) ) {
+			$maybe   = @unserialize( $structure );
+			$decoded = is_array( $maybe ) ? $maybe : array();
+		}
+		$raw_fields = array();
+		if ( isset( $decoded[0] ) && is_array( $decoded[0] ) ) {
+			$raw_fields = $decoded[0];
+		} elseif ( isset( $decoded['fields'] ) && is_array( $decoded['fields'] ) ) {
+			$raw_fields = $decoded['fields'];
+		}
+		foreach ( $raw_fields as $field ) {
+			if ( ! is_array( $field ) || ( $field['name'] ?? '' ) !== 'fieldname39' ) {
+				continue;
+			}
+			foreach ( array( 'labeltext', 'label', 'title', 'caption', 'text' ) as $key ) {
+				if ( ! empty( $field[ $key ] ) && is_string( $field[ $key ] ) ) {
+					$result['label'] = trim( strip_tags( $field[ $key ] ) );
+					break 2;
+				}
+			}
+		}
+	}
+	$rows = $wpdb->get_results( "SELECT id, data FROM `{$table}` WHERE formid = 10 ORDER BY id ASC", ARRAY_A );
+	if ( is_array( $rows ) ) {
+		foreach ( $rows as $row ) {
+			$value = cffdr10_parse_field39_value( $row['data'] ?? '' );
+			if ( is_array( $value ) ) {
+				$parts = array();
+				foreach ( $value as $part ) {
+					if ( is_scalar( $part ) ) {
+						$parts[] = (string) $part;
+					}
+				}
+				$value = implode( ', ', $parts );
+			}
+			if ( is_scalar( $value ) && '' !== trim( (string) $value ) ) {
+				$result['values'][ (int) ( $row['id'] ?? 0 ) ] = trim( (string) $value );
+			}
+		}
+	}
+	return $result;
+}
+
 function cffdr10_all_form_counts(): array {
 	global $wpdb;
 	$counts = array();
@@ -5858,9 +5954,15 @@ add_action(
 				}
 			}
 		}
+		$cffdr10_field39 = ( 10 === $cffdr10_cal_id ) ? cffdr10_form10_field39_data() : array(
+			'label'  => 'fieldname39',
+			'values' => array(),
+		);
 		?>
 		<script>
 		window.cffdr10InvoiceMap = <?php echo wp_json_encode( $cffdr10_invoice_map ); ?>;
+		window.cffdr10Field39Map = <?php echo wp_json_encode( $cffdr10_field39['values'] ?? array() ); ?>;
+		window.cffdr10Field39Label = <?php echo wp_json_encode( $cffdr10_field39['label'] ?? 'fieldname39' ); ?>;
 		window.cffdr10ConfirmFullId = function (form) {
 			var modal = document.getElementById('cffdr10-confirm-modal');
 			if (!modal) { return confirm('Are you sure?'); }
@@ -6174,8 +6276,32 @@ add_action(
 								}
 							});
 						}
-						if (sentinel && detailCell.textContent.indexOf(sentinel) !== -1) { splitNativeField20(); boldDetailLabels(); return; }
-						if (firstLabel && detailCell.textContent.indexOf(firstLabel) !== -1) { splitNativeField20(); boldDetailLabels(); return; }
+						function appendField39Native() {
+							if (calId !== 10) { return; }
+							if (!window.cffdr10Field39Map || !Object.prototype.hasOwnProperty.call(window.cffdr10Field39Map, String(entryId))) { return; }
+							if (detailCell.querySelector('[data-cffdr10-field39]')) { return; }
+							var has39n = entry.details.some(function (d) { return d.name === 'fieldname39'; });
+							if (has39n) { return; }
+							var div39 = document.createElement('div');
+							div39.setAttribute('data-cffdr10-field39', '1');
+							var strong39 = document.createElement('strong');
+							strong39.textContent = String(window.cffdr10Field39Label || 'fieldname39').replace(/:$/, '') + ':';
+							div39.appendChild(strong39);
+							div39.appendChild(document.createTextNode(' ' + String(window.cffdr10Field39Map[String(entryId)])));
+							var walker39 = document.createTreeWalker(detailCell, NodeFilter.SHOW_TEXT);
+							var insertTarget39 = null;
+							while (walker39.nextNode()) {
+								if ((walker39.currentNode.textContent || '').indexOf('Form Page:') !== -1) { insertTarget39 = walker39.currentNode; break; }
+							}
+							if (insertTarget39) {
+								var tNode39 = insertTarget39;
+								while (tNode39.parentNode && tNode39.parentNode !== detailCell) { tNode39 = tNode39.parentNode; }
+								if (tNode39.parentNode === detailCell) { detailCell.insertBefore(div39, tNode39); return; }
+							}
+							detailCell.appendChild(div39);
+						}
+						if (sentinel && detailCell.textContent.indexOf(sentinel) !== -1) { splitNativeField20(); appendField39Native(); boldDetailLabels(); return; }
+						if (firstLabel && detailCell.textContent.indexOf(firstLabel) !== -1) { splitNativeField20(); appendField39Native(); boldDetailLabels(); return; }
 						var wrapEl = document.createElement('div');
 						wrapEl.setAttribute('data-cffdr10-fill', '1');
 						wrapEl.setAttribute('data-cffdr10-sentinel-label', sentinelLabel);
@@ -6208,6 +6334,18 @@ add_action(
 							line.appendChild(document.createTextNode(' ' + val));
 							wrapEl.appendChild(line);
 						});
+						if (calId === 10 && window.cffdr10Field39Map && Object.prototype.hasOwnProperty.call(window.cffdr10Field39Map, String(entryId))) {
+							var has39 = entry.details.some(function (d) { return d.name === 'fieldname39'; });
+							if (!has39) {
+								var line39 = document.createElement('div');
+								line39.setAttribute('data-cffdr10-field39', '1');
+								var strong39w = document.createElement('strong');
+								strong39w.textContent = String(window.cffdr10Field39Label || 'fieldname39').replace(/:$/, '') + ':';
+								line39.appendChild(strong39w);
+								line39.appendChild(document.createTextNode(' ' + String(window.cffdr10Field39Map[String(entryId)])));
+								wrapEl.appendChild(line39);
+							}
+						}
 						function outsideDetailText() {
 							var t = '';
 							detailCell.childNodes.forEach(function (n) {

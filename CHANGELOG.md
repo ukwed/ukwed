@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.605 — 2026-12-08
+
+- Form 10 submissions now show `<%fieldname39%>`: its stored value (pulled server-side from each Form 10 submission’s data, labelled with the field’s own label) is displayed as an extra bold-labelled line in the backend entry details, in both populated and natively rendered details, without duplicating it if it is already shown. Plugin bumped to 2.4.605.
+
 ## v2.4.604 — 2026-12-08
 
 - Backend Forms 10/16 details: each `fieldname20` (Beverage Options) selection now explicitly shows its quantity — trailing “(2)” becomes “(Quantity: 2)” — on its own line, in both populated and split native details. Plugin bumped to 2.4.604.
