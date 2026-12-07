@@ -8,6 +8,10 @@ Repository seeded on 2026-12-05 with plugin **v2.4.451**.
 > seeded source contains those behaviours (listed under the baseline below).
 > From v2.4.439 onward each build bumps the version and is recorded here.
 
+## v2.4.560 — 2026-12-07
+
+- Archive box cloned forms now sit in a single table with one header row and shared fixed column widths copied from the Form List above, so all rows — including the Shortcode column — line up with each other and with the list above. Plugin bumped to 2.4.560.
+
 ## v2.4.559 — 2026-12-07
 
 - Archive box: the Backups (JSON) sub-box no longer touches the sides — it now has an even 12px margin on all sides inside the big Archive box. Plugin bumped to 2.4.559.

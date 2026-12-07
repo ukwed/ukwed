@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Event Reports
  * Description:       One-click catering and drinks CSV, Excel and HTML reports built from Calculated Fields Form submissions, with change tracking since the last refresh.
- * Version:           2.4.559
+ * Version:           2.4.560
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Rob O'Neill
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CFFCR_VERSION', '2.4.559' );
+define( 'CFFCR_VERSION', '2.4.560' );
 define( 'CFFCR_SLUG', 'cff-catering-report' );
 define( 'CFFCR_OPT_FORM', 'cffcr_form_id' );
 define( 'CFFCR_OPT_EXCLUDE', 'cffcr_exclude' );
@@ -5852,38 +5852,53 @@ add_action(
 					if (isCloned) { clonedRows.push({ row: allRows[r], id: rowId }); }
 				}
 				clonedRows.sort(function (a, b) { return a.id - b.id; });
-				clonedRows.forEach(function (item, clonedIndex) {
-					var movedRow = item.row;
-					var clone = movedRow.cloneNode(true);
-					var origInputs = movedRow.querySelectorAll('input');
-					var cloneInputs = clone.querySelectorAll('input');
-					for (var k = 0; k < origInputs.length && k < cloneInputs.length; k++) {
-						cloneInputs[k].checked = origInputs[k].checked;
-					}
-					var wrap = document.createElement('div');
-					wrap.style.cssText = 'margin:0 0 12px;overflow-x:auto;font-size:12px';
-					var miniTable = document.createElement('table');
-					miniTable.className = 'widefat striped';
+				if (clonedRows.length) {
+					var wrapAll = document.createElement('div');
+					wrapAll.style.cssText = 'margin:0 0 12px;overflow-x:auto;font-size:12px';
+					var miniTableAll = document.createElement('table');
+					miniTableAll.className = 'widefat striped';
+					miniTableAll.style.tableLayout = 'fixed';
+					miniTableAll.style.width = '100%';
 					var srcHeadRow = target ? target.querySelector('thead tr') : null;
-					if (srcHeadRow && clonedIndex === 0) {
-						var miniHead = document.createElement('thead');
-						miniHead.appendChild(srcHeadRow.cloneNode(true));
-						miniTable.appendChild(miniHead);
+					if (srcHeadRow) {
+						var headCells = srcHeadRow.querySelectorAll('th,td');
+						var totalW = target.offsetWidth || 0;
+						if (headCells.length) {
+							var cg = document.createElement('colgroup');
+							headCells.forEach(function (hc) {
+								var col = document.createElement('col');
+								col.style.width = totalW > 0 ? (hc.offsetWidth / totalW * 100) + '%' : 'auto';
+								cg.appendChild(col);
+							});
+							miniTableAll.appendChild(cg);
+						}
+						var miniHeadAll = document.createElement('thead');
+						miniHeadAll.appendChild(srcHeadRow.cloneNode(true));
+						miniTableAll.appendChild(miniHeadAll);
 					}
-					var miniBody = document.createElement('tbody');
-					miniBody.appendChild(clone);
-					miniTable.appendChild(miniBody);
-					wrap.appendChild(miniTable);
-					var inside = box.querySelector('.inside');
-					if (inside) {
-						inside.appendChild(wrap);
+					var miniBodyAll = document.createElement('tbody');
+					clonedRows.forEach(function (item) {
+						var movedRow = item.row;
+						var clone = movedRow.cloneNode(true);
+						var origInputs = movedRow.querySelectorAll('input');
+						var cloneInputs = clone.querySelectorAll('input');
+						for (var k = 0; k < origInputs.length && k < cloneInputs.length; k++) {
+							cloneInputs[k].checked = origInputs[k].checked;
+						}
+						miniBodyAll.appendChild(clone);
+						if (movedRow.parentNode) {
+							movedRow.parentNode.removeChild(movedRow);
+						}
+					});
+					miniTableAll.appendChild(miniBodyAll);
+					wrapAll.appendChild(miniTableAll);
+					var insideAll = box.querySelector('.inside');
+					if (insideAll) {
+						insideAll.appendChild(wrapAll);
 					} else {
-						box.appendChild(wrap);
+						box.appendChild(wrapAll);
 					}
-					if (movedRow.parentNode) {
-						movedRow.parentNode.removeChild(movedRow);
-					}
-				});
+				}
 				var countsEl = document.getElementById('cffdr10-counts-data');
 				if (countsEl) {
 					try {
